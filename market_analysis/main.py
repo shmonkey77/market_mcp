@@ -12,7 +12,7 @@ import asyncio
 import logging
 from typing import Dict, Any, Optional
 
-from fastmcp import FastMCP
+from mcp.server.fastmcp import FastMCP
 
 from config import Config
 from clients.census_client import CensusAPIClient
@@ -60,30 +60,17 @@ async def ensure_services_initialized():
 async def get_county_demographics(location: str) -> Dict[str, Any]:
     """
     Retrieve comprehensive demographic data for a US county.
-    
+
     Provides population, age distribution, gender breakdown, racial composition,
     Hispanic origin statistics, and median household income using both ACS
     1-year (2023) and 5-year (2019-2023) estimates.
-    
+
     Args:
         location: County name (e.g., "Travis County, Texas") or 5-digit FIPS code
-        
+
     Returns:
         Structured demographic data including population, age, gender, race,
         ethnicity, and income statistics with both 1-year and 5-year estimates
-        
-    Example:
-        >>> await get_county_demographics("Travis County, Texas")
-        {
-            "fips": "48453",
-            "name": "Travis County, Texas",
-            "geography_level": "county",
-            "population": {
-                "total": {"acs_5yr": 1290188, "acs_1yr": 1318814},
-                ...
-            },
-            ...
-        }
     """
     await ensure_services_initialized()
     profile = await demographic_service.get_county_demographics(location)
@@ -93,25 +80,16 @@ async def get_county_demographics(location: str) -> Dict[str, Any]:
 async def get_state_demographics(state: str) -> Dict[str, Any]:
     """
     Retrieve comprehensive demographic data for a US state.
-    
+
     Provides state-level population, age distribution, gender breakdown,
     racial composition, Hispanic origin statistics, and median household
     income using both ACS 1-year (2023) and 5-year (2019-2023) estimates.
-    
+
     Args:
         state: State name (e.g., "Texas") or 2-digit state FIPS code
-        
+
     Returns:
         Structured demographic data for the entire state
-        
-    Example:
-        >>> await get_state_demographics("Texas")
-        {
-            "fips": "48",
-            "name": "Texas",
-            "geography_level": "state",
-            ...
-        }
     """
     await ensure_services_initialized()
     profile = await demographic_service.get_state_demographics(state)
@@ -121,22 +99,13 @@ async def get_state_demographics(state: str) -> Dict[str, Any]:
 async def get_national_demographics() -> Dict[str, Any]:
     """
     Retrieve comprehensive demographic data for the United States.
-    
+
     Provides national-level population, age distribution, gender breakdown,
     racial composition, Hispanic origin statistics, and median household
     income using both ACS 1-year (2023) and 5-year (2019-2023) estimates.
-    
+
     Returns:
         Structured demographic data for the entire United States
-        
-    Example:
-        >>> await get_national_demographics()
-        {
-            "fips": "US",
-            "name": "United States",
-            "geography_level": "national",
-            ...
-        }
     """
     await ensure_services_initialized()
     profile = await demographic_service.get_national_demographics()
