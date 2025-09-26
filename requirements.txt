@@ -1,0 +1,20 @@
+# Market Analysis MCP Server and Agent Requirements
+
+# MCP Server Dependencies
+fastmcp>=2.12.3
+httpx>=0.28.1
+mcp[cli]>=1.14.1
+python-dotenv>=1.1.1
+
+# Agent Dependencies  
+langgraph>=0.2.0
+langchain-core>=0.3.0
+
+# Additional utilities
+asyncio
+logging
+typing
+dataclasses
+enum
+re
+json
