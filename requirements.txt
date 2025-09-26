@@ -1,0 +1,15 @@
+# Core MCP dependencies
+mcp>=1.14.1
+httpx>=0.28.1
+python-dotenv>=1.1.1
+
+# Agent dependencies
+langchain>=0.3.27
+langchain-core>=0.3.76
+langchain-openai>=0.3.33
+langgraph>=0.6.7
+pydantic>=2.11.9
+
+# Code quality
+black>=25.9.0
+isort>=6.0.1

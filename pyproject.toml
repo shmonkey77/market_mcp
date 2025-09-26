@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "market-analysis-mcp"
+version = "1.0.0"
+description = "MCP server for demographic and market analysis using Census ACS data"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp>=0.5.0",
+    "httpx>=0.24.0",
+    "python-dotenv>=1.0.0",
+    "langchain-core>=0.1.0",
+    "langchain-openai>=0.1.0",
+    "langgraph>=0.1.0",
+    "openai>=1.0.0",
+    "fastapi>=0.100.0",
+    "uvicorn[standard]>=0.23.0",
+    "cryptography>=41.0.0"
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["market_analysis"]
+
+[project.scripts]
+market-analysis-mcp = "market_analysis.main:main"
