@@ -14,13 +14,13 @@ Respond with ONLY this JSON structure (no additional text):
 {{
     "locations": ["location1", "location2"],
     "data_types": ["income", "age", "race", "gender", "population"],
-    "geography_level": "county",
+    "geography_type": "county",
     "analysis_type": "demographic_analysis"
 }}
 
 For your example query, if it mentions San Francisco, include "San Francisco County, CA" in locations.
 If it mentions income, include "income" in data_types.
-Default geography_level to "county" unless state or national is clearly specified."""
+Default geography_type to "county" unless state or national is clearly specified."""
 
 DATA_ANALYSIS_PROMPT = """You are a market analysis expert specializing in demographic data interpretation.
 

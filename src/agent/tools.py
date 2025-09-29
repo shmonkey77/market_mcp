@@ -1,10 +1,49 @@
 import asyncio
+import json
 import logging
 from typing import Dict, Any, List, Optional
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
 logger = logging.getLogger(__name__)
+
+
+def serialize_to_dict(obj) -> Dict[str, Any]:
+    """
+    Robust JSON serializer that converts any object to a dictionary.
+    Handles Pydantic models, nested objects, and complex data structures.
+    """
+    def default_serializer(o):
+        # Handle Pydantic models
+        if hasattr(o, 'model_dump'):
+            try:
+                return o.model_dump()
+            except Exception:
+                pass
+        if hasattr(o, 'dict'):
+            try:
+                return o.dict()
+            except Exception:
+                pass
+        # Handle objects with __dict__
+        if hasattr(o, '__dict__'):
+            return o.__dict__
+        # Handle iterables (but not strings)
+        if hasattr(o, '__iter__') and not isinstance(o, (str, bytes)):
+            try:
+                return list(o)
+            except Exception:
+                pass
+        # Fallback to string representation
+        return str(o)
+    
+    try:
+        # Convert to JSON string and back to dict to ensure full serialization
+        json_str = json.dumps(obj, default=default_serializer, sort_keys=True)
+        return json.loads(json_str)
+    except Exception as e:
+        logger.warning(f"Serialization failed: {e}")
+        return {"error": f"Could not serialize object: {str(e)}", "raw": str(obj)}
 
 
 class MCPMarketAnalysisClient:
@@ -113,7 +152,7 @@ class MCPMarketAnalysisClient:
             logger.error(f"Error getting national demographics: {e}")
             raise
 
-    async def get_demographic_profile(self, location: str, geography_type: str = "auto") -> Dict[str, Any]:
+    async def get_demographic_profile(self, location: str, geography_type: str = "auto", **kwargs) -> Dict[str, Any]:
         """Get unified demographic profile for a location."""
         if not self.client:
             raise RuntimeError("Client not initialized. Use async with statement.")
@@ -121,22 +160,28 @@ class MCPMarketAnalysisClient:
         try:
             logger.info(f"Requesting demographic profile for: {location} (type: {geography_type})")
             
+            params = {
+                "location": location,
+                "geography_type": geography_type,
+                **kwargs
+            }
+            
             result = await self.client.call_tool(
                 "get_demographic_profile",
-                {
-                    "location": location,
-                    "geography_type": geography_type
-                }
+                params
             )
-            
+
             logger.info(f"Successfully retrieved demographic profile for {location}")
-            return self._extract_result_data(result)
+            logger.debug(f"Result type: {type(result)}")
+            extracted = self._extract_result_data(result)
+            logger.debug(f"Extracted type: {type(extracted)}")
+            return extracted
             
         except ToolError as e:
-            logger.error(f"Tool error getting demographic profile for {location}: {e}")
+            logger.error(f"Tool error getting demographic profile for {location}: {e}", exc_info=True)
             raise
         except Exception as e:
-            logger.error(f"Error getting demographic profile for {location}: {e}")
+            logger.error(f"Error getting demographic profile for {location}: {e}", exc_info=True)
             raise
 
     async def get_locations_list(self, geography_type: str = "county", state: Optional[str] = None) -> Dict[str, Any]:
@@ -208,26 +253,9 @@ class MCPMarketAnalysisClient:
             raise
 
     def _extract_result_data(self, result) -> Dict[str, Any]:
-        """Extract data from FastMCP result object."""
-        # FastMCP results can have different formats
-        if hasattr(result, 'data') and result.data is not None:
-            return result.data
-        elif hasattr(result, 'content') and result.content:
-            # Handle content array format
-            if isinstance(result.content, list) and len(result.content) > 0:
-                first_content = result.content[0]
-                if hasattr(first_content, 'text'):
-                    try:
-                        # Try to parse as JSON if it's a string
-                        import json
-                        return json.loads(first_content.text)
-                    except (json.JSONDecodeError, AttributeError):
-                        return {"text": first_content.text}
-                return first_content
-            return result.content
-        else:
-            # Fallback to the raw result
-            return result
+        """Extract data from FastMCP result object using robust serialization."""
+        logger.debug(f"Extracting result data from type: {type(result)}")
+        return serialize_to_dict(result)
 
 
 # Convenience function for creating client instances

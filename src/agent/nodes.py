@@ -7,12 +7,12 @@ from langchain_openai import ChatOpenAI
 try:
     # Try relative imports first (when run as module)
     from .state import MarketAnalysisState
-    from .tools import MCPMarketAnalysisClient
+    from .tools import MCPMarketAnalysisClient, serialize_to_dict
     from .prompts import QUERY_PARSER_PROMPT, DATA_ANALYSIS_PROMPT, REPORT_GENERATION_PROMPT
 except ImportError:
     # Fall back to absolute imports (when run directly)
     from state import MarketAnalysisState
-    from tools import MCPMarketAnalysisClient
+    from tools import MCPMarketAnalysisClient, serialize_to_dict
     from prompts import QUERY_PARSER_PROMPT, DATA_ANALYSIS_PROMPT, REPORT_GENERATION_PROMPT
 
 logger = logging.getLogger(__name__)
@@ -51,7 +51,7 @@ async def parse_query_node(state: MarketAnalysisState) -> MarketAnalysisState:
         state["parsed_locations"] = [
             {
                 "name": loc,
-                "geography_level": parsed_data.get("geography_level", "county")
+                "geography_type": parsed_data.get("geography_type", "county")
             }
             for loc in parsed_data.get("locations", [])
         ]
@@ -106,14 +106,14 @@ def _fallback_parse_query(query: str) -> Dict[str, Any]:
 
     if not locations:
         locations = ["United States"]
-        geography_level = "national"
+        geography_type = "national"
     else:
-        geography_level = "county"
+        geography_type = "county"
 
     return {
         "locations": locations,
         "data_types": data_types,
-        "geography_level": geography_level,
+        "geography_type": geography_type,
         "analysis_type": "demographic_analysis"
     }
 
@@ -132,9 +132,9 @@ async def gather_data_node(state: MarketAnalysisState) -> MarketAnalysisState:
         async with MCPMarketAnalysisClient() as mcp_client:
             for location_info in state["parsed_locations"]:
                 location = location_info["name"]
-                geography_level = location_info.get("geography_level", "county")
+                geography_type = location_info.get("geography_type", "county")
 
-                logger.info(f"Gathering data for {location} at {geography_level} level")
+                logger.info(f"Gathering data for {location} at {geography_type} level")
 
                 resolved_location = await mcp_client.resolve_location(location)
 
@@ -153,7 +153,7 @@ async def gather_data_node(state: MarketAnalysisState) -> MarketAnalysisState:
 
                 profile_data = await mcp_client.get_demographic_profile(
                     location=standardized_location,
-                    geography_level=geography_level,
+                    geography_type=geography_type,
                     **data_params
                 )
 
@@ -192,7 +192,9 @@ async def analyze_data_node(state: MarketAnalysisState) -> MarketAnalysisState:
 
         locations_list = list(state["raw_demographic_data"].keys())
 
-        demographic_data_str = json.dumps(state["raw_demographic_data"], indent=2)
+        # Use robust serializer to convert any objects to JSON-serializable format
+        serializable_data = serialize_to_dict(state["raw_demographic_data"])
+        demographic_data_str = json.dumps(serializable_data, indent=2)
 
         formatted_prompt = DATA_ANALYSIS_PROMPT.format(
             demographic_data=demographic_data_str,

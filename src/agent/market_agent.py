@@ -116,12 +116,9 @@ Flow: Query → Parse → Gather → Analyze → Report
         """
 
 
-async def create_market_agent(use_mock_data: bool = False) -> MarketAnalysisAgent:
+async def create_market_agent() -> MarketAnalysisAgent:
     """
     Factory function to create and initialize the market analysis agent.
-    
-    Args:
-        use_mock_data: If True, uses mock data instead of real MCP server connection
     
     Returns:
         Initialized MarketAnalysisAgent instance
@@ -142,31 +139,21 @@ async def create_market_agent(use_mock_data: bool = False) -> MarketAnalysisAgen
 
     logger.info("Creating market analysis agent...")
 
-    if use_mock_data:
-        logger.info("Using mock data - skipping MCP server initialization")
-        # Monkey patch to use mock client
-        from .mock_tools import MockMCPMarketAnalysisClient
-        from . import nodes
-        nodes.MCPMarketAnalysisClient = MockMCPMarketAnalysisClient
-        logger.info("Mock MCP client configured successfully")
-    else:
-        # Initialize and test real MCP server connection
-        logger.info("Initializing MCP server connection...")
+    # Initialize and test MCP server connection
+    logger.info("Initializing MCP server connection...")
+    
+    try:
+        # Test MCP connection by creating a client and performing a basic operation
+        await asyncio.wait_for(_test_mcp_connection(), timeout=30.0)
+        logger.info("MCP server connection established successfully")
         
-        try:
-            # Test MCP connection by creating a client and performing a basic operation
-            await asyncio.wait_for(_test_mcp_connection(), timeout=30.0)
-            logger.info("MCP server connection established successfully")
-            
-        except asyncio.TimeoutError:
-            logger.error("MCP server initialization timed out after 30 seconds")
-            logger.info("💡 Suggestion: Ensure your MCP server is running and accessible")
-            logger.info("💡 Or try using mock data: create_market_agent(use_mock_data=True)")
-            raise RuntimeError("MCP server connection timeout - please check if the server is accessible")
-        except Exception as e:
-            logger.error(f"MCP server initialization failed: {e}")
-            logger.info("💡 Suggestion: Try using mock data: create_market_agent(use_mock_data=True)")
-            raise RuntimeError(f"Failed to initialize MCP server connection: {e}")
+    except asyncio.TimeoutError:
+        logger.error("MCP server initialization timed out after 30 seconds")
+        logger.info("💡 Suggestion: Ensure your MCP server is running and accessible")
+        raise RuntimeError("MCP server connection timeout - please check if the server is accessible")
+    except Exception as e:
+        logger.error(f"MCP server initialization failed: {e}")
+        raise RuntimeError(f"Failed to initialize MCP server connection: {e}")
 
     agent = MarketAnalysisAgent()
     logger.info("Market analysis agent created successfully")
@@ -216,7 +203,7 @@ async def main():
     
     try:
         # Create the agent
-        agent = await create_market_agent(use_mock_data=False)
+        agent = await create_market_agent()
         print("✅ Market Analysis Agent initialized successfully!")
         print()
         
