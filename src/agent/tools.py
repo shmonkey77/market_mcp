@@ -1,135 +1,127 @@
 import asyncio
 import logging
-import json
-import os
 from typing import Dict, Any, List, Optional
-from mcp import ClientSession
-from mcp.client.sse import sse_client
+from fastmcp import Client
+from fastmcp.exceptions import ToolError
 
 logger = logging.getLogger(__name__)
 
 
 class MCPMarketAnalysisClient:
-    """MCP client wrapper for market analysis demographic data using ClientSession."""
+    """FastMCP client wrapper for market analysis demographic data."""
 
     def __init__(self, server_url: str = "http://127.0.0.1:8000"):
         self.server_url = server_url
         self.mcp_endpoint = f"{server_url}/sse"
-        self.session: Optional[ClientSession] = None
-        self._client_connection = None
+        self.client: Optional[Client] = None
 
     async def __aenter__(self):
-        """Initialize MCP client connection using ClientSession."""
+        """Initialize FastMCP client connection."""
         try:
-            logger.info(f"Connecting to MCP server at: {self.server_url}")
+            logger.info(f"Connecting to FastMCP server at: {self.server_url}")
             
-            # Create SSE client connection
-            logger.info("Creating SSE client for MCP communication...")
-            self._client_connection = sse_client(self.mcp_endpoint)
-            read_stream, write_stream = await self._client_connection.__aenter__()
+            # Create FastMCP client - handles all connection details internally
+            self.client = Client(self.mcp_endpoint)
             
-            # Create MCP client session
-            logger.info("Creating MCP client session...")
-            self.session = ClientSession(read_stream, write_stream)
+            # Use standard async with pattern - no manual context management!
+            await self.client.__aenter__()
             
-            # Initialize the session
-            logger.info("Initializing MCP session...")
-            await self.session.initialize()
-            
-            logger.info("Successfully connected to MCP market analysis server")
+            logger.info("Successfully connected to FastMCP market analysis server")
             return self
 
         except Exception as e:
-            logger.error(f"Failed to connect to MCP server: {e}")
+            logger.error(f"Failed to connect to FastMCP server: {e}")
             logger.info("Make sure the MCP server is running with --sse flag")
             raise
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
-        """Clean up MCP client connection."""
+        """Clean up FastMCP client connection."""
         try:
-            if self.session:
-                # Close the session
-                await self.session.__aexit__(exc_type, exc_val, exc_tb)
-                logger.info("MCP session closed")
-            
-            if self._client_connection:
-                # Close the underlying connection
-                await self._client_connection.__aexit__(exc_type, exc_val, exc_tb)
-                logger.info("MCP client connection closed")
-                
+            if self.client:
+                await self.client.__aexit__(exc_type, exc_val, exc_tb)
+                logger.info("FastMCP client connection closed")
         except Exception as e:
-            logger.warning(f"Error closing MCP client connection: {e}")
+            logger.warning(f"Error closing FastMCP client connection: {e}")
 
     async def get_county_demographics(self, location: str) -> Dict[str, Any]:
         """Get county-level demographic data for a location."""
-        if not self.session:
-            raise RuntimeError("Session not initialized. Use async with statement.")
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
         
         try:
             logger.info(f"Requesting county demographics for: {location}")
             
-            # Call the MCP tool
-            result = await self.session.call_tool(
+            # FastMCP call_tool - clean and simple
+            result = await self.client.call_tool(
                 "get_county_demographics",
                 {"location": location}
             )
             
             logger.info(f"Successfully retrieved county demographics for {location}")
-            return result.content
+            return self._extract_result_data(result)
             
+        except ToolError as e:
+            logger.error(f"Tool error getting county demographics for {location}: {e}")
+            raise
         except Exception as e:
             logger.error(f"Error getting county demographics for {location}: {e}")
             raise
 
     async def get_state_demographics(self, state: str) -> Dict[str, Any]:
         """Get state-level demographic data."""
-        if not self.session:
-            raise RuntimeError("Session not initialized. Use async with statement.")
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
         
         try:
             logger.info(f"Requesting state demographics for: {state}")
             
-            result = await self.session.call_tool(
+            result = await self.client.call_tool(
                 "get_state_demographics",
                 {"state": state}
             )
             
             logger.info(f"Successfully retrieved state demographics for {state}")
-            return result.content
+            return self._extract_result_data(result)
             
+        except ToolError as e:
+            logger.error(f"Tool error getting state demographics for {state}: {e}")
+            raise
         except Exception as e:
             logger.error(f"Error getting state demographics for {state}: {e}")
             raise
 
     async def get_national_demographics(self) -> Dict[str, Any]:
         """Get national-level demographic data."""
-        if not self.session:
-            raise RuntimeError("Session not initialized. Use async with statement.")
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
         
         try:
             logger.info("Requesting national demographics")
             
-            result = await self.session.call_tool(
+            result = await self.client.call_tool(
                 "get_national_demographics",
                 {}
             )
             
             logger.info("Successfully retrieved national demographics")
-            return result.content
+            return self._extract_result_data(result)
             
+        except ToolError as e:
+            logger.error(f"Tool error getting national demographics: {e}")
+            raise
         except Exception as e:
             logger.error(f"Error getting national demographics: {e}")
             raise
 
     async def get_demographic_profile(self, location: str, geography_type: str = "auto") -> Dict[str, Any]:
         """Get unified demographic profile for a location."""
-        if not self.session:
-            raise RuntimeError("Session not initialized. Use async with statement.")
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
         
         try:
             logger.info(f"Requesting demographic profile for: {location} (type: {geography_type})")
             
-            result = await self.session.call_tool(
+            result = await self.client.call_tool(
                 "get_demographic_profile",
                 {
                     "location": location,
@@ -138,16 +130,19 @@ class MCPMarketAnalysisClient:
             )
             
             logger.info(f"Successfully retrieved demographic profile for {location}")
-            return result.content
+            return self._extract_result_data(result)
             
+        except ToolError as e:
+            logger.error(f"Tool error getting demographic profile for {location}: {e}")
+            raise
         except Exception as e:
             logger.error(f"Error getting demographic profile for {location}: {e}")
             raise
 
     async def get_locations_list(self, geography_type: str = "county", state: Optional[str] = None) -> Dict[str, Any]:
         """Get list of available locations."""
-        if not self.session:
-            raise RuntimeError("Session not initialized. Use async with statement.")
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
         
         try:
             logger.info(f"Requesting locations list (type: {geography_type}, state: {state})")
@@ -156,59 +151,88 @@ class MCPMarketAnalysisClient:
             if state:
                 params["state"] = state
             
-            result = await self.session.call_tool(
+            result = await self.client.call_tool(
                 "get_locations_list",
                 params
             )
             
             logger.info("Successfully retrieved locations list")
-            return result.content
+            return self._extract_result_data(result)
             
+        except ToolError as e:
+            logger.error(f"Tool error getting locations list: {e}")
+            raise
         except Exception as e:
             logger.error(f"Error getting locations list: {e}")
             raise
 
     async def resolve_location(self, location: str) -> Dict[str, Any]:
         """Resolve location name to standardized format."""
-        if not self.session:
-            raise RuntimeError("Session not initialized. Use async with statement.")
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
         
         try:
             logger.info(f"Resolving location: {location}")
             
-            result = await self.session.call_tool(
+            result = await self.client.call_tool(
                 "resolve_location",
                 {"location": location}
             )
             
             logger.info(f"Successfully resolved location: {location}")
-            return result.content
+            return self._extract_result_data(result)
             
+        except ToolError as e:
+            logger.error(f"Tool error resolving location {location}: {e}")
+            raise
         except Exception as e:
             logger.error(f"Error resolving location {location}: {e}")
             raise
 
     async def list_available_tools(self) -> List[Dict[str, Any]]:
         """List all available tools from the MCP server."""
-        if not self.session:
-            raise RuntimeError("Session not initialized. Use async with statement.")
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
         
         try:
             logger.info("Requesting available tools list")
             
-            result = await self.session.list_tools()
+            # FastMCP provides list_tools method
+            tools = await self.client.list_tools()
             
-            logger.info(f"Successfully retrieved {len(result.tools)} available tools")
-            return result.tools
+            logger.info(f"Successfully retrieved {len(tools)} available tools")
+            return tools
             
         except Exception as e:
             logger.error(f"Error listing available tools: {e}")
             raise
 
+    def _extract_result_data(self, result) -> Dict[str, Any]:
+        """Extract data from FastMCP result object."""
+        # FastMCP results can have different formats
+        if hasattr(result, 'data') and result.data is not None:
+            return result.data
+        elif hasattr(result, 'content') and result.content:
+            # Handle content array format
+            if isinstance(result.content, list) and len(result.content) > 0:
+                first_content = result.content[0]
+                if hasattr(first_content, 'text'):
+                    try:
+                        # Try to parse as JSON if it's a string
+                        import json
+                        return json.loads(first_content.text)
+                    except (json.JSONDecodeError, AttributeError):
+                        return {"text": first_content.text}
+                return first_content
+            return result.content
+        else:
+            # Fallback to the raw result
+            return result
+
 
 # Convenience function for creating client instances
 async def create_mcp_client(server_url: str = "http://127.0.0.1:8000") -> MCPMarketAnalysisClient:
-    """Create and initialize an MCP client."""
+    """Create and initialize a FastMCP client."""
     client = MCPMarketAnalysisClient(server_url)
     await client.__aenter__()
     return client
