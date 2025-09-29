@@ -17,7 +17,8 @@ dependencies = [
     "openai>=1.0.0",
     "fastapi>=0.100.0",
     "uvicorn[standard]>=0.23.0",
-    "cryptography>=41.0.0"
+    "cryptography>=41.0.0",
+    "fastmcp>=2.12.4",
 ]
 
 [tool.hatch.build.targets.wheel]

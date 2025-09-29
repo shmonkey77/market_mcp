@@ -11,13 +11,8 @@ Uses both ACS 1-year (2023) and 5-year (2019-2023) estimates for comprehensive c
 import asyncio
 import logging
 from typing import Dict, Any, Optional
-import ssl
-from pathlib import Path
 
-from mcp.server import Server
-from mcp.server.models import InitializationOptions
-from mcp.server import NotificationOptions
-import mcp.types as types
+from mcp.server.fastmcp import FastMCP
 
 from config import Config
 from clients.census_client import CensusAPIClient
@@ -27,8 +22,8 @@ from services.demographic_service import DemographicService
 logging.basicConfig(level=getattr(logging, Config.LOG_LEVEL))
 logger = logging.getLogger(__name__)
 
-# Initialize MCP server
-server = Server("market-analysis-mcp")
+# Initialize FastMCP server
+mcp = FastMCP("Market Analysis MCP Server")
 
 # Global services
 demographic_service: Optional[DemographicService] = None
@@ -61,132 +56,8 @@ async def ensure_services_initialized():
             logger.error(f"Service initialization failed: {e}")
             raise
 
-@server.list_tools()
-async def handle_list_tools() -> list[types.Tool]:
-    """
-    List available tools.
-    """
-    return [
-        types.Tool(
-            name="get_county_demographics",
-            description="Retrieve comprehensive demographic data for a US county",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "location": {
-                        "type": "string",
-                        "description": "County name (e.g., 'Travis County, Texas') or 5-digit FIPS code"
-                    }
-                },
-                "required": ["location"]
-            }
-        ),
-        types.Tool(
-            name="get_state_demographics",
-            description="Retrieve comprehensive demographic data for a US state",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "state": {
-                        "type": "string",
-                        "description": "State name (e.g., 'Texas') or 2-digit state FIPS code"
-                    }
-                },
-                "required": ["state"]
-            }
-        ),
-        types.Tool(
-            name="get_national_demographics",
-            description="Retrieve comprehensive demographic data for the United States",
-            inputSchema={
-                "type": "object",
-                "properties": {},
-                "required": []
-            }
-        ),
-        types.Tool(
-            name="get_demographic_profile",
-            description="Get demographic profile for any location with automatic geography detection",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "location": {
-                        "type": "string",
-                        "description": "Location name (e.g., 'Travis County, Texas', 'Texas', 'United States')"
-                    },
-                    "geography_type": {
-                        "type": "string",
-                        "description": "Optional geography type hint",
-                        "enum": ["county", "state", "national", "auto"],
-                        "default": "auto"
-                    }
-                },
-                "required": ["location"]
-            }
-        ),
-        types.Tool(
-            name="get_locations_list",
-            description="Get a list of available locations for demographic queries",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "geography_type": {
-                        "type": "string",
-                        "description": "Type of geography",
-                        "enum": ["county", "state"],
-                        "default": "county"
-                    },
-                    "state": {
-                        "type": "string",
-                        "description": "Optional state filter for counties (e.g., 'Texas', 'TX')"
-                    }
-                },
-                "required": []
-            }
-        ),
-        types.Tool(
-            name="resolve_location",
-            description="Resolve a location string to its standardized identifiers and metadata",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "location": {
-                        "type": "string",
-                        "description": "Location name or code to resolve"
-                    }
-                },
-                "required": ["location"]
-            }
-        )
-    ]
 
-@server.call_tool()
-async def handle_call_tool(name: str, arguments: dict) -> list[types.TextContent]:
-    """
-    Handle tool calls.
-    """
-    await ensure_services_initialized()
-
-    if name == "get_county_demographics":
-        result = await get_county_demographics(arguments["location"])
-    elif name == "get_state_demographics":
-        result = await get_state_demographics(arguments["state"])
-    elif name == "get_national_demographics":
-        result = await get_national_demographics()
-    elif name == "get_demographic_profile":
-        geography_type = arguments.get("geography_type", "auto")
-        result = await get_demographic_profile(arguments["location"], geography_type)
-    elif name == "get_locations_list":
-        geography_type = arguments.get("geography_type", "county")
-        state = arguments.get("state")
-        result = await get_locations_list(geography_type, state)
-    elif name == "resolve_location":
-        result = await resolve_location(arguments["location"])
-    else:
-        raise ValueError(f"Unknown tool: {name}")
-
-    return [types.TextContent(type="text", text=str(result))]
-
+@mcp.tool()
 async def get_county_demographics(location: str) -> Dict[str, Any]:
     """
     Retrieve comprehensive demographic data for a US county.
@@ -206,6 +77,7 @@ async def get_county_demographics(location: str) -> Dict[str, Any]:
     profile = await demographic_service.get_county_demographics(location)
     return profile.to_dict()
 
+@mcp.tool()
 async def get_state_demographics(state: str) -> Dict[str, Any]:
     """
     Retrieve comprehensive demographic data for a US state.
@@ -224,6 +96,7 @@ async def get_state_demographics(state: str) -> Dict[str, Any]:
     profile = await demographic_service.get_state_demographics(state)
     return profile.to_dict()
 
+@mcp.tool()
 async def get_national_demographics() -> Dict[str, Any]:
     """
     Retrieve comprehensive demographic data for the United States.
@@ -239,6 +112,7 @@ async def get_national_demographics() -> Dict[str, Any]:
     profile = await demographic_service.get_national_demographics()
     return profile.to_dict()
 
+@mcp.tool()
 async def get_demographic_profile(location: str, geography_type: str = "auto") -> Dict[str, Any]:
     """
     Get demographic profile for any location with automatic geography detection.
@@ -278,6 +152,7 @@ async def get_demographic_profile(location: str, geography_type: str = "auto") -
 
     return profile.to_dict()
 
+@mcp.tool()
 async def get_locations_list(geography_type: str = "county", state: str = None) -> Dict[str, Any]:
     """
     Get a list of available locations for demographic queries.
@@ -322,6 +197,7 @@ async def get_locations_list(geography_type: str = "county", state: str = None) 
     else:
         raise ValueError(f"Invalid geography_type: {geography_type}. Must be 'county' or 'state'")
 
+@mcp.tool()
 async def resolve_location(location: str) -> Dict[str, Any]:
     """
     Resolve a location string to its standardized identifiers and metadata.
@@ -383,105 +259,6 @@ async def resolve_location(location: str) -> Dict[str, Any]:
     result["error"] = f"Could not resolve location '{location}' to any known geography"
     return result
 
-async def create_streamable_server():
-    """Create and configure the StreamableHTTP MCP server."""
-
-    # Create StreamableHTTP transport (session-based, will be created by session manager)
-    # For now, we'll use a basic approach that doesn't require FastAPI
-
-    # Initialize the server with basic options
-    initialization_options = InitializationOptions(
-        server_name="market-analysis-mcp",
-        server_version="1.0.0",
-        capabilities=server.get_capabilities(
-            notification_options=NotificationOptions(),
-            experimental_capabilities={}
-        )
-    )
-
-    # Use server.run with stdio transport for now as a fallback
-    from mcp.server.stdio import stdio_server
-    async with stdio_server() as (read_stream, write_stream):
-        await server.run(
-            read_stream=read_stream,
-            write_stream=write_stream,
-            initialization_options=initialization_options
-        )
-
-async def main():
-    """Main entry point - run the MCP server."""
-
-    logger.info("Starting Market Analysis MCP server...")
-
-    # Run the streamable HTTP MCP server
-    await create_streamable_server()
-
-async def create_self_signed_cert(cert_file: Path, key_file: Path):
-    """Create a self-signed certificate for development HTTPS."""
-
-    try:
-        from cryptography import x509
-        from cryptography.x509.oid import NameOID
-        from cryptography.hazmat.primitives import hashes, serialization
-        from cryptography.hazmat.primitives.asymmetric import rsa
-        import datetime
-
-        # Generate private key
-        private_key = rsa.generate_private_key(
-            public_exponent=65537,
-            key_size=2048,
-        )
-
-        # Create certificate
-        subject = issuer = x509.Name([
-            x509.NameAttribute(NameOID.COUNTRY_NAME, "US"),
-            x509.NameAttribute(NameOID.STATE_OR_PROVINCE_NAME, "CA"),
-            x509.NameAttribute(NameOID.LOCALITY_NAME, "San Francisco"),
-            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Market Analysis MCP"),
-            x509.NameAttribute(NameOID.COMMON_NAME, "localhost"),
-        ])
-
-        cert = x509.CertificateBuilder().subject_name(
-            subject
-        ).issuer_name(
-            issuer
-        ).public_key(
-            private_key.public_key()
-        ).serial_number(
-            x509.random_serial_number()
-        ).not_valid_before(
-            datetime.datetime.utcnow()
-        ).not_valid_after(
-            datetime.datetime.utcnow() + datetime.timedelta(days=365)
-        ).add_extension(
-            x509.SubjectAlternativeName([
-                x509.DNSName("localhost"),
-                x509.IPAddress("127.0.0.1"),
-            ]),
-            critical=False,
-        ).sign(private_key, hashes.SHA256())
-
-        # Write private key
-        with open(key_file, "wb") as f:
-            f.write(private_key.private_bytes(
-                encoding=serialization.Encoding.PEM,
-                format=serialization.PrivateFormat.PKCS8,
-                encryption_algorithm=serialization.NoEncryption()
-            ))
-
-        # Write certificate
-        with open(cert_file, "wb") as f:
-            f.write(cert.public_bytes(serialization.Encoding.PEM))
-
-        logger.info(f"Self-signed certificate created: {cert_file} and {key_file}")
-
-    except ImportError:
-        logger.error("cryptography library not found. Please install: pip install cryptography")
-        raise
-    except Exception as e:
-        logger.error(f"Failed to create self-signed certificate: {e}")
-        raise
 
 if __name__ == "__main__":
-    print("Starting market analysis MCP server...")
-    asyncio.run(main())
+    mcp.run()
