@@ -4,9 +4,16 @@ from typing import Dict, Any, List
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 
-from .state import MarketAnalysisState
-from .tools import MCPMarketAnalysisClient
-from .prompts import QUERY_PARSER_PROMPT, DATA_ANALYSIS_PROMPT, REPORT_GENERATION_PROMPT
+try:
+    # Try relative imports first (when run as module)
+    from .state import MarketAnalysisState
+    from .tools import MCPMarketAnalysisClient
+    from .prompts import QUERY_PARSER_PROMPT, DATA_ANALYSIS_PROMPT, REPORT_GENERATION_PROMPT
+except ImportError:
+    # Fall back to absolute imports (when run directly)
+    from state import MarketAnalysisState
+    from tools import MCPMarketAnalysisClient
+    from prompts import QUERY_PARSER_PROMPT, DATA_ANALYSIS_PROMPT, REPORT_GENERATION_PROMPT
 
 logger = logging.getLogger(__name__)
 

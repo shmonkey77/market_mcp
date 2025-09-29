@@ -6,9 +6,16 @@ from langchain_core.messages import HumanMessage
 from langgraph.graph import StateGraph, END
 from dotenv import load_dotenv
 
-from .state import MarketAnalysisState
-from .nodes import parse_query_node, gather_data_node, analyze_data_node, generate_report_node
-from .tools import MCPMarketAnalysisClient
+try:
+    # Try relative imports first (when run as module)
+    from .state import MarketAnalysisState
+    from .nodes import parse_query_node, gather_data_node, analyze_data_node, generate_report_node
+    from .tools import MCPMarketAnalysisClient
+except ImportError:
+    # Fall back to absolute imports (when run directly)
+    from state import MarketAnalysisState
+    from nodes import parse_query_node, gather_data_node, analyze_data_node, generate_report_node
+    from tools import MCPMarketAnalysisClient
 
 logger = logging.getLogger(__name__)
 
@@ -196,3 +203,59 @@ async def _test_mcp_connection() -> None:
             except Exception as cleanup_error:
                 logger.warning(f"Error during MCP client cleanup: {cleanup_error}")
                 # Don't raise cleanup errors
+
+
+async def main():
+    """Main function to run the market analysis agent interactively."""
+    # Set up logging
+    logging.basicConfig(level=logging.INFO)
+    
+    print("🚀 Starting Market Analysis Agent...")
+    print("Make sure your MCP server is running in another terminal!")
+    print()
+    
+    try:
+        # Create the agent
+        agent = await create_market_agent(use_mock_data=False)
+        print("✅ Market Analysis Agent initialized successfully!")
+        print()
+        
+        # Interactive loop
+        while True:
+            try:
+                query = input("Enter your market analysis query (or 'quit' to exit): ").strip()
+                
+                if query.lower() in ['quit', 'exit', 'q']:
+                    print("👋 Goodbye!")
+                    break
+                
+                if not query:
+                    continue
+                
+                print(f"\n🔍 Analyzing: {query}")
+                print("-" * 50)
+                
+                # Run the analysis
+                result = await agent.analyze_market(query)
+                
+                print("\n📊 Analysis Result:")
+                print("=" * 50)
+                print(result)
+                print("=" * 50)
+                print()
+                
+            except KeyboardInterrupt:
+                print("\n👋 Goodbye!")
+                break
+            except Exception as e:
+                print(f"❌ Error during analysis: {e}")
+                print("Please try again or check your MCP server connection.")
+                print()
+                
+    except Exception as e:
+        print(f"❌ Failed to initialize agent: {e}")
+        print("Make sure your MCP server is running and accessible.")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
