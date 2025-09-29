@@ -2,22 +2,84 @@ import os
 import logging
 import asyncio
 from typing import Dict, Any
+from pprint import pprint
+import json
 from langchain_core.messages import HumanMessage
 from langgraph.graph import StateGraph, END
 from dotenv import load_dotenv
 
 try:
-    # Try relative imports first (when run as module)
     from .state import MarketAnalysisState
     from .nodes import parse_query_node, gather_data_node, analyze_data_node, generate_report_node
     from .tools import MCPMarketAnalysisClient
 except ImportError:
-    # Fall back to absolute imports (when run directly)
     from state import MarketAnalysisState
     from nodes import parse_query_node, gather_data_node, analyze_data_node, generate_report_node
     from tools import MCPMarketAnalysisClient
 
 logger = logging.getLogger(__name__)
+
+
+def format_analysis_result(result: Dict[str, Any], format_type: str = "summary") -> None:
+    """
+    Format and display analysis results in different ways.
+    
+    Args:
+        result: The analysis result dictionary
+        format_type: "summary", "detailed", "json", or "raw"
+    """
+    
+    if not result.get("success"):
+        print(f"❌ Analysis Failed: {result.get('error', 'Unknown error')}")
+        return
+    
+    if format_type == "summary":
+        print("\n📊 Market Analysis Summary")
+        print("=" * 60)
+        print(f"🔍 Query: {result['query']}")
+        print(f"📍 Locations: {', '.join(result['locations_analyzed'])}")
+        print(f"📈 Data Types: {', '.join(result['data_types'])}")
+        print("\n📋 Final Report:")
+        print("-" * 40)
+        print(result['report'])
+        print("-" * 40)
+        
+    elif format_type == "detailed":
+        print("\n📊 Detailed Market Analysis")
+        print("=" * 60)
+        print(f"🔍 Query: {result['query']}")
+        print(f"📍 Locations: {', '.join(result['locations_analyzed'])}")
+        print(f"📈 Data Types: {', '.join(result['data_types'])}")
+        
+        print("\n🔍 Analysis Insights:")
+        print("-" * 40)
+        print(result['insights']['raw_insights'])
+        print("-" * 40)
+        
+        print("\n📋 Final Report:")
+        print("-" * 40)
+        print(result['report'])
+        print("-" * 40)
+        
+        print("\n📝 Processing Messages:")
+        for i, msg in enumerate(result['messages'], 1):
+            print(f"  {i}. {msg}")
+            
+    elif format_type == "json":
+        print("\n📊 Analysis Result (JSON)")
+        print("=" * 60)
+        # Create a copy without the verbose raw_data for cleaner JSON output
+        clean_result = {k: v for k, v in result.items() if k != 'raw_data'}
+        print(json.dumps(clean_result, indent=2, sort_keys=True))
+        
+    elif format_type == "raw":
+        print("\n📊 Analysis Result (Raw)")
+        print("=" * 60)
+        pprint(result, width=100, depth=3)
+        
+    else:
+        print(f"❌ Unknown format type: {format_type}")
+        print("Available formats: summary, detailed, json, raw")
 
 
 class MarketAnalysisAgent:
@@ -210,7 +272,7 @@ async def main():
         # Interactive loop
         while True:
             try:
-                query = input("Enter your market analysis query (or 'quit' to exit): ").strip()
+                query = input("\nEnter your market analysis query (or 'quit' to exit): ").strip()
                 
                 if query.lower() in ['quit', 'exit', 'q']:
                     print("👋 Goodbye!")
@@ -219,17 +281,33 @@ async def main():
                 if not query:
                     continue
                 
+                # Ask for format preference
+                print("\nChoose output format:")
+                print("1. Summary (default) - Clean report only")
+                print("2. Detailed - Insights + report + processing steps")
+                print("3. JSON - Full structured data")
+                print("4. Raw - Python pprint format")
+                
+                format_choice = input("Enter choice (1-4) or press Enter for default: ").strip()
+                
+                format_map = {
+                    "1": "summary",
+                    "2": "detailed", 
+                    "3": "json",
+                    "4": "raw",
+                    "": "summary"  # default
+                }
+                
+                format_type = format_map.get(format_choice, "summary")
+                
                 print(f"\n🔍 Analyzing: {query}")
                 print("-" * 50)
                 
                 # Run the analysis
                 result = await agent.analyze_market(query)
                 
-                print("\n📊 Analysis Result:")
-                print("=" * 50)
-                print(result)
-                print("=" * 50)
-                print()
+                # Use the new formatter
+                format_analysis_result(result, format_type)
                 
             except KeyboardInterrupt:
                 print("\n👋 Goodbye!")
