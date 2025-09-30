@@ -10,11 +10,21 @@ from dotenv import load_dotenv
 
 try:
     from .state import MarketAnalysisState
-    from .nodes import parse_query_node, gather_data_node, analyze_data_node, generate_report_node
+    from .multi_agent_nodes import (
+        parse_and_route_node,
+        execute_specialists_node,
+        synthesize_analysis_node,
+        generate_final_report_node
+    )
     from .tools import MCPMarketAnalysisClient
 except ImportError:
     from state import MarketAnalysisState
-    from nodes import parse_query_node, gather_data_node, analyze_data_node, generate_report_node
+    from multi_agent_nodes import (
+        parse_and_route_node,
+        execute_specialists_node,
+        synthesize_analysis_node,
+        generate_final_report_node
+    )
     from tools import MCPMarketAnalysisClient
 
 logger = logging.getLogger(__name__)
@@ -89,20 +99,23 @@ class MarketAnalysisAgent:
         self.graph = self._build_graph()
 
     def _build_graph(self) -> StateGraph:
-        """Build and compile the LangGraph workflow."""
+        """Build and compile the multi-agent LangGraph workflow."""
 
         graph = StateGraph(MarketAnalysisState)
 
-        graph.add_node("parse_query", parse_query_node)
-        graph.add_node("gather_data", gather_data_node)
-        graph.add_node("analyze_data", analyze_data_node)
-        graph.add_node("generate_report", generate_report_node)
+        # Add nodes for multi-agent workflow
+        graph.add_node("parse_and_route", parse_and_route_node)
+        graph.add_node("execute_specialists", execute_specialists_node)
+        graph.add_node("synthesize_analysis", synthesize_analysis_node)
+        graph.add_node("generate_report", generate_final_report_node)
 
-        graph.set_entry_point("parse_query")
+        # Set entry point
+        graph.set_entry_point("parse_and_route")
 
-        graph.add_edge("parse_query", "gather_data")
-        graph.add_edge("gather_data", "analyze_data")
-        graph.add_edge("analyze_data", "generate_report")
+        # Define workflow edges
+        graph.add_edge("parse_and_route", "execute_specialists")
+        graph.add_edge("execute_specialists", "synthesize_analysis")
+        graph.add_edge("synthesize_analysis", "generate_report")
         graph.add_edge("generate_report", END)
 
         return graph.compile()
@@ -125,6 +138,8 @@ class MarketAnalysisAgent:
             "user_query": query,
             "parsed_locations": [],
             "requested_data_types": [],
+            "active_specialists": [],
+            "specialist_results": {},
             "raw_demographic_data": {},
             "analysis_insights": {},
             "final_report": "",
@@ -164,16 +179,31 @@ class MarketAnalysisAgent:
             }
 
     def get_workflow_diagram(self) -> str:
-        """Return a text representation of the workflow."""
+        """Return a text representation of the multi-agent workflow."""
         return """
-Market Analysis Agent Workflow:
+Multi-Agent Market Analysis Workflow:
 
-1. Parse Query → Extract locations and data requirements from user input
-2. Gather Data → Collect demographic data from MCP census server
-3. Analyze Data → Generate insights and identify patterns
-4. Generate Report → Create comprehensive market analysis report
+                    User Query
+                        ↓
+            Router Agent (parse_and_route)
+        Determines which specialists needed
+                        ↓
+        ┌───────────────┴───────────────┐
+        ↓               ↓               ↓
+Demographics    Economic        Geographic
+ Specialist     Specialist      Specialist
+    (Parallel Execution)
+        ↓               ↓               ↓
+        └───────────────┬───────────────┘
+                        ↓
+            Analysis Agent (synthesize)
+            Finds patterns & correlations
+                        ↓
+            Report Generator
+        Creates final comprehensive report
 
-Flow: Query → Parse → Gather → Analyze → Report
+Specialists activated dynamically based on query requirements.
+Each specialist can work independently and in parallel.
         """
 
 

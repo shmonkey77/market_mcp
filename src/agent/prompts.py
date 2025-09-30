@@ -45,15 +45,22 @@ REPORT_GENERATION_PROMPT = """You are a professional report writer specializing 
 
 Create a comprehensive, well-structured market analysis report based on the insights provided.
 
-Insights: {insights}
+User Query: {user_query}
 Locations: {locations}
 Data Types: {data_types}
+
+Synthesized Analysis:
+{insights}
+
+Specialist Insights:
+{specialist_insights}
 
 Structure your report with:
 1. **Executive Summary** - Key findings in 2-3 sentences
 2. **Demographic Overview** - Summary of population characteristics
-3. **Market Analysis** - Business implications and opportunities
-4. **Key Insights** - Most important findings with supporting data
-5. **Recommendations** - Actionable next steps
+3. **Economic Analysis** - Income, employment, and market conditions
+4. **Geographic Context** - Location characteristics and comparisons
+5. **Key Insights** - Most important findings with supporting data
+6. **Recommendations** - Actionable next steps
 
 Keep the report professional, data-driven, and focused on business value. Use specific numbers and statistics where available."""

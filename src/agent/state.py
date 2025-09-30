@@ -14,7 +14,13 @@ class MarketAnalysisState(TypedDict):
 
     requested_data_types: List[str]
 
-    raw_demographic_data: Dict[str, Any]
+    # Which specialists should be activated
+    active_specialists: List[str]
+
+    # Results from each specialist
+    specialist_results: Dict[str, Dict[str, Any]]
+
+    #raw_demographic_data: Dict[str, Any]
 
     analysis_insights: Dict[str, Any]
 
