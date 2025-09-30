@@ -68,7 +68,6 @@ def format_analysis_result(result: Dict[str, Any], format_type: str = "summary")
     elif format_type == "json":
         print("\n📊 Analysis Result (JSON)")
         print("=" * 60)
-        # Create a copy without the verbose raw_data for cleaner JSON output
         clean_result = {k: v for k, v in result.items() if k != 'raw_data'}
         print(json.dumps(clean_result, indent=2, sort_keys=True))
         
@@ -188,7 +187,7 @@ async def create_market_agent() -> MarketAnalysisAgent:
     
     load_dotenv()
 
-    required_env_vars = ["OPENAI_API_KEY"]
+    required_env_vars = ["OPENAI_API_KEY", "CENSUS_API_KEY"]
     missing_vars = [var for var in required_env_vars if not os.getenv(var)]
 
     if missing_vars:
