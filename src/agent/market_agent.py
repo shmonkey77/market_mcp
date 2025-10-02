@@ -178,34 +178,6 @@ class MarketAnalysisAgent:
                 "query": query
             }
 
-    def get_workflow_diagram(self) -> str:
-        """Return a text representation of the multi-agent workflow."""
-        return """
-Multi-Agent Market Analysis Workflow:
-
-                    User Query
-                        ↓
-            Router Agent (parse_and_route)
-        Determines which specialists needed
-                        ↓
-        ┌───────────────┴───────────────┐
-        ↓               ↓               ↓
-Demographics    Economic        Geographic
- Specialist     Specialist      Specialist
-    (Parallel Execution)
-        ↓               ↓               ↓
-        └───────────────┬───────────────┘
-                        ↓
-            Analysis Agent (synthesize)
-            Finds patterns & correlations
-                        ↓
-            Report Generator
-        Creates final comprehensive report
-
-Specialists activated dynamically based on query requirements.
-Each specialist can work independently and in parallel.
-        """
-
 
 async def create_market_agent() -> MarketAnalysisAgent:
     """

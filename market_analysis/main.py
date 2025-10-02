@@ -17,6 +17,8 @@ from mcp.server.fastmcp import FastMCP
 from config import Config
 from clients.census_client import CensusAPIClient
 from services.demographic_service import DemographicService
+from services.employment_service import EmploymentService
+from services.business_service import BusinessService
 
 # Configure logging
 logging.basicConfig(level=getattr(logging, Config.LOG_LEVEL))
@@ -27,31 +29,41 @@ mcp = FastMCP("Market Analysis MCP Server")
 
 # Global services
 demographic_service: Optional[DemographicService] = None
+employment_service: Optional[EmploymentService] = None
+business_service: Optional[BusinessService] = None
 
 async def ensure_services_initialized():
     """Initialize services if needed."""
-    global demographic_service
-    
+    global demographic_service, employment_service, business_service
+
     if demographic_service is None:
         try:
             # Validate configuration
             Config.validate()
-            
+
             # Log API key status
             if Config.CENSUS_API_KEY:
                 logger.info(f"Using Census API key: {Config.CENSUS_API_KEY[:8]}...")
             else:
                 logger.warning("No Census API key found - using public access (rate limited)")
-            
+
             # Initialize services
             census_client = CensusAPIClient(Config)
             await census_client.__aenter__()  # Initialize async client
-            
+
             demographic_service = DemographicService(census_client)
             await demographic_service.initialize()
-            
+
+            # Initialize BLS employment service
+            employment_service = EmploymentService()
+            logger.info("Employment service initialized")
+
+            # Initialize CBP business service
+            business_service = BusinessService()
+            logger.info("Business service initialized")
+
             logger.info("All services initialized successfully")
-            
+
         except Exception as e:
             logger.error(f"Service initialization failed: {e}")
             raise
@@ -258,6 +270,133 @@ async def resolve_location(location: str) -> Dict[str, Any]:
     # Could not resolve
     result["error"] = f"Could not resolve location '{location}' to any known geography"
     return result
+
+
+# ============================================================================
+# Bureau of Labor Statistics (BLS) Tools
+# ============================================================================
+
+@mcp.tool()
+async def get_employment_statistics(location: str, years: int = 5) -> Dict[str, Any]:
+    """
+    Get comprehensive employment statistics from Bureau of Labor Statistics.
+
+    Provides labor force, employed, unemployed, and unemployment rate data
+    with historical time series.
+
+    Args:
+        location: Location name (e.g., "Santa Clara County, California" or "California")
+        years: Number of years of historical data (default: 5)
+
+    Returns:
+        Employment statistics including:
+        - Labor force size
+        - Number employed
+        - Number unemployed
+        - Unemployment rate
+        - Historical time series for each metric
+    """
+    await ensure_services_initialized()
+    return await employment_service.get_employment_stats(location, years)
+
+
+@mcp.tool()
+async def get_unemployment_rate(location: str, years: int = 5) -> Dict[str, Any]:
+    """
+    Get unemployment rate for a location from Bureau of Labor Statistics.
+
+    Args:
+        location: Location name (e.g., "Santa Clara County, California")
+        years: Number of years of historical data (default: 5)
+
+    Returns:
+        Unemployment rate data with historical time series
+    """
+    await ensure_services_initialized()
+    return await employment_service.get_unemployment_rate(location, years)
+
+
+# ============================================================================
+# Census County Business Patterns (CBP) Tools
+# ============================================================================
+
+@mcp.tool()
+async def get_business_patterns(
+    location: str,
+    year: int = 2021,
+    naics_code: str = None
+) -> Dict[str, Any]:
+    """
+    Get County Business Patterns data showing business establishments and employment by industry.
+
+    Args:
+        location: Location name (e.g., "Santa Clara County, California")
+        year: Data year (2017-2021 available, default: 2021)
+        naics_code: Optional NAICS industry code for filtering (2-6 digits)
+
+    Returns:
+        Business patterns data including:
+        - Number of establishments by industry
+        - Employment by industry
+        - Annual payroll by industry
+        - NAICS industry classifications
+
+    Example NAICS codes:
+        - 62: Health Care and Social Assistance
+        - 54: Professional, Scientific, and Technical Services
+        - 72: Accommodation and Food Services
+    """
+    await ensure_services_initialized()
+    return await business_service.get_business_patterns(location, year, naics_code)
+
+
+@mcp.tool()
+async def get_industry_breakdown(
+    location: str,
+    year: int = 2021,
+    naics_level: int = 2
+) -> Dict[str, Any]:
+    """
+    Get business data broken down by industry sector.
+
+    Args:
+        location: Location name
+        year: Data year (2017-2021 available)
+        naics_level: NAICS detail level (2=sector, 3=subsector, 4-6=detailed)
+
+    Returns:
+        Industry breakdown with establishments, employment, and payroll by sector
+
+    NAICS Levels:
+        - 2 digits: Sector (e.g., 62 = Health Care)
+        - 3 digits: Subsector (e.g., 621 = Ambulatory Health Care)
+        - 4+ digits: More detailed industry classifications
+    """
+    await ensure_services_initialized()
+    return await business_service.get_industry_breakdown(location, year, naics_level)
+
+
+@mcp.tool()
+async def get_top_industries(
+    location: str,
+    year: int = 2021,
+    top_n: int = 10,
+    sort_by: str = "employment"
+) -> Dict[str, Any]:
+    """
+    Get top N industries for a location ranked by employment, establishments, or payroll.
+
+    Args:
+        location: Location name (e.g., "Santa Clara County, California")
+        year: Data year (2017-2021 available)
+        top_n: Number of top industries to return (default: 10)
+        sort_by: Ranking metric - "employment", "establishments", or "payroll" (default: "employment")
+
+    Returns:
+        Top industries ranked by the specified metric with full business data
+    """
+    await ensure_services_initialized()
+    return await business_service.get_top_industries(location, year, top_n, sort_by)
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ class MarketAnalysisState(TypedDict):
     # Results from each specialist
     specialist_results: Dict[str, Dict[str, Any]]
 
-    #raw_demographic_data: Dict[str, Any]
+    raw_demographic_data: Dict[str, Any]
 
     analysis_insights: Dict[str, Any]
 
