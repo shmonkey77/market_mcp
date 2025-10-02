@@ -157,8 +157,8 @@ class EconomicSpecialist(BaseSpecialist):
         return has_keywords or has_data_types
 
     async def execute(self, state: MarketAnalysisState, mcp_client: MCPMarketAnalysisClient) -> Dict[str, Any]:
-        """Gather and analyze economic data."""
-        logger.info(f"{self.name}: Gathering economic data")
+        """Gather and analyze comprehensive economic data."""
+        logger.info(f"{self.name}: Gathering comprehensive economic data")
 
         results = {
             "specialist": self.name,
@@ -173,47 +173,123 @@ class EconomicSpecialist(BaseSpecialist):
                 location = location_info["name"]
                 geography_type = location_info.get("geography_type", "auto")
 
-                logger.info(f"{self.name}: Fetching data for {location}")
+                logger.info(f"{self.name}: Fetching comprehensive data for {location}")
 
-                # Get demographic profile which includes income data
+                economic_data = {
+                    "location": location,
+                    "income": {},
+                    "employment": {},
+                    "industries": {},
+                    "business_metrics": {}
+                }
+
+                # 1. Get demographic profile (includes income data)
                 profile_data = await mcp_client.get_demographic_profile(
                     location=location,
                     geography_type=geography_type
                 )
 
                 if "error" not in profile_data:
-                    # Extract economic indicators
-                    economic_data = {}
                     if "income" in profile_data:
                         economic_data["income"] = profile_data["income"]
                     if "median_household_income" in profile_data:
                         economic_data["median_household_income"] = profile_data["median_household_income"]
 
-                    results["data"][location] = economic_data
-                    results["locations"].append(location)
-                else:
-                    logger.warning(f"{self.name}: Error for {location}: {profile_data['error']}")
+                # 2. Get employment statistics (BLS data)
+                try:
+                    employment_stats = await mcp_client.get_employment_statistics(
+                        location=location,
+                        years=5
+                    )
+                    if "error" not in employment_stats:
+                        economic_data["employment"] = {
+                            "labor_force": employment_stats.get("labor_force", {}),
+                            "employed": employment_stats.get("employed", {}),
+                            "unemployed": employment_stats.get("unemployed", {}),
+                            "unemployment_rate": employment_stats.get("unemployment_rate", {})
+                        }
+                        logger.info(f"{self.name}: Got employment stats for {location}")
+                except Exception as e:
+                    logger.warning(f"{self.name}: Could not fetch employment stats: {e}")
 
-            # Generate insights if we have data
+                # 3. Get top industries (CBP data)
+                try:
+                    top_industries = await mcp_client.get_top_industries(
+                        location=location,
+                        year=2021,
+                        top_n=20,
+                        sort_by="employment"
+                    )
+                    if "error" not in top_industries:
+                        economic_data["industries"]["top_by_employment"] = top_industries.get("top_industries", [])
+                        economic_data["business_metrics"]["total_establishments"] = top_industries.get("total_establishments", 0)
+                        economic_data["business_metrics"]["total_employment"] = top_industries.get("total_employment", 0)
+                        economic_data["business_metrics"]["total_payroll"] = top_industries.get("total_payroll", 0)
+                        logger.info(f"{self.name}: Got top industries for {location}")
+                except Exception as e:
+                    logger.warning(f"{self.name}: Could not fetch top industries: {e}")
+
+                # 4. Get industry breakdown by sector
+                try:
+                    industry_breakdown = await mcp_client.get_industry_breakdown(
+                        location=location,
+                        year=2021,
+                        naics_level=2
+                    )
+                    if "error" not in industry_breakdown:
+                        economic_data["industries"]["sector_breakdown"] = industry_breakdown.get("industries", [])
+                        logger.info(f"{self.name}: Got industry breakdown for {location}")
+                except Exception as e:
+                    logger.warning(f"{self.name}: Could not fetch industry breakdown: {e}")
+
+                results["data"][location] = economic_data
+                results["locations"].append(location)
+
+            # Generate comprehensive insights if we have data
             if results["data"]:
                 insights_prompt = f"""
-                As an Economic Specialist, analyze this economic data and provide key insights:
+                As an Economic Specialist, analyze this comprehensive economic data and provide detailed insights:
 
                 Data: {serialize_to_dict(results['data'])}
 
-                Focus on:
-                - Income levels and distribution
-                - Economic opportunities and challenges
-                - Market purchasing power
-                - Cost of living indicators
-                - Economic trends and comparisons
+                Provide analysis covering:
 
-                Provide concise, actionable insights.
+                1. **Labor Market Analysis**
+                   - Current unemployment rate and trends
+                   - Labor force participation
+                   - Employment growth/decline patterns
+
+                2. **Industry Composition**
+                   - Top industries by employment (with percentages)
+                   - Industry diversity and concentration
+                   - Key economic drivers
+
+                3. **Income & Wages**
+                   - Median household income
+                   - Income distribution insights
+                   - Purchasing power analysis
+
+                4. **Business Metrics**
+                   - Total establishments and employment
+                   - Business density (establishments per capita)
+                   - Payroll and economic output
+
+                5. **Competitive Landscape**
+                   - Market saturation indicators
+                   - Dominant sectors
+                   - Economic concentration risks
+
+                6. **Business Opportunities**
+                   - Underserved/growing sectors
+                   - High-growth industries
+                   - Market gaps and opportunities
+
+                Provide specific numbers, percentages, and actionable insights.
                 """
 
                 response = await self.llm.ainvoke([HumanMessage(content=insights_prompt)])
                 results["insights"] = response.content
-                logger.info(f"{self.name}: Generated insights successfully")
+                logger.info(f"{self.name}: Generated comprehensive insights successfully")
 
         except Exception as e:
             logger.error(f"{self.name}: Error during execution: {e}")

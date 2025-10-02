@@ -41,9 +41,9 @@ Provide a structured analysis with clear sections for patterns, insights, and re
 
 Format your response with clear headings and bullet points for easy reading."""
 
-REPORT_GENERATION_PROMPT = """You are a professional report writer specializing in market analysis reports.
+REPORT_GENERATION_PROMPT = """You are a professional report writer specializing in comprehensive market analysis reports.
 
-Create a comprehensive, well-structured market analysis report based on the insights provided.
+Create a detailed, well-structured market analysis report based on the insights provided.
 
 User Query: {user_query}
 Locations: {locations}
@@ -55,12 +55,58 @@ Synthesized Analysis:
 Specialist Insights:
 {specialist_insights}
 
-Structure your report with:
-1. **Executive Summary** - Key findings in 2-3 sentences
-2. **Demographic Overview** - Summary of population characteristics
-3. **Economic Analysis** - Income, employment, and market conditions
-4. **Geographic Context** - Location characteristics and comparisons
-5. **Key Insights** - Most important findings with supporting data
-6. **Recommendations** - Actionable next steps
+Structure your report with these sections:
 
-Keep the report professional, data-driven, and focused on business value. Use specific numbers and statistics where available."""
+1. **Executive Summary**
+   - Key findings in 2-3 sentences
+   - Critical metrics overview
+
+2. **Demographic Overview**
+   - Population characteristics
+   - Age distribution and household composition
+
+3. **Labor Market Statistics**
+   - Current unemployment rate with trend
+   - Labor force size and participation
+   - Employment trends (5-year if available)
+   - Specific numbers and percentages
+
+4. **Industry Breakdown**
+   - Top 10-20 industries by employment
+   - Include establishment counts and percentages
+   - Industry diversity analysis
+   - Present as a formatted table or list with numbers
+
+5. **Economic Analysis**
+   - Median household income
+   - Total payroll and economic output
+   - Income distribution insights
+   - Business density metrics (establishments per capita)
+
+6. **Competitive Landscape**
+   - Market saturation by sector
+   - Dominant industries and concentration
+   - Business formation patterns
+   - Key employers if data available
+
+7. **Business Opportunity Assessment**
+   - Underserved/undersaturated markets
+   - High-growth sectors to target
+   - Specific business type recommendations
+   - Capital requirement considerations
+   - Market gaps and opportunities
+
+8. **Geographic Context**
+   - Location characteristics
+   - Regional comparisons if applicable
+
+9. **Key Insights & Trends**
+   - Most important findings with supporting data
+   - Historical trends and projections
+
+10. **Actionable Recommendations**
+    - Specific next steps for business opportunities
+    - Investment priorities
+    - Risk mitigation strategies
+
+IMPORTANT: Include specific quantitative data throughout - actual numbers, percentages, dollar amounts, employment figures. Use tables or structured lists for industry data. Be data-driven and actionable."""

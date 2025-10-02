@@ -19,6 +19,34 @@ def check_port(port: int) -> bool:
         return s.connect_ex(('localhost', port)) == 0
 
 
+def kill_process_on_port(port: int) -> None:
+    """Kill any process using the specified port."""
+    try:
+        # Use lsof to find process on port
+        result = subprocess.run(
+            ['lsof', '-ti', f':{port}'],
+            capture_output=True,
+            text=True
+        )
+
+        if result.returncode == 0 and result.stdout.strip():
+            pids = result.stdout.strip().split('\n')
+            for pid in pids:
+                try:
+                    print(f"   Killing process {pid} on port {port}")
+                    os.kill(int(pid), signal.SIGTERM)
+                    time.sleep(0.5)
+                    # Force kill if still alive
+                    try:
+                        os.kill(int(pid), signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass  # Already dead
+                except (ValueError, ProcessLookupError) as e:
+                    print(f"   Could not kill PID {pid}: {e}")
+    except Exception as e:
+        print(f"   Error killing process on port {port}: {e}")
+
+
 def wait_for_server(url: str, timeout: int = 30) -> bool:
     """Wait for a server to be ready."""
     start = time.time()
@@ -131,6 +159,11 @@ def main():
                 process.kill()
             except Exception as e:
                 print(f"   Error stopping {name}: {e}")
+
+        # Ensure ports are freed
+        print("\n🧹 Cleaning up ports...")
+        kill_process_on_port(8000)
+        kill_process_on_port(8001)
 
         print("✅ Shutdown complete")
 

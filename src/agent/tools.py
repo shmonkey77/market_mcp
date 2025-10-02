@@ -211,11 +211,139 @@ class MCPMarketAnalysisClient:
             logger.error(f"Error getting locations list: {e}")
             raise
 
+    async def get_employment_statistics(self, location: str, years: int = 5) -> Dict[str, Any]:
+        """Get employment statistics from BLS."""
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
+
+        try:
+            logger.info(f"Requesting employment statistics for: {location}")
+
+            result = await self.client.call_tool(
+                "get_employment_statistics",
+                {"location": location, "years": years}
+            )
+
+            logger.info(f"Successfully retrieved employment statistics for {location}")
+            return self._extract_result_data(result)
+
+        except ToolError as e:
+            logger.error(f"Tool error getting employment statistics for {location}: {e}")
+            raise
+        except Exception as e:
+            logger.error(f"Error getting employment statistics for {location}: {e}")
+            raise
+
+    async def get_unemployment_rate(self, location: str, years: int = 5) -> Dict[str, Any]:
+        """Get unemployment rate from BLS."""
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
+
+        try:
+            logger.info(f"Requesting unemployment rate for: {location}")
+
+            result = await self.client.call_tool(
+                "get_unemployment_rate",
+                {"location": location, "years": years}
+            )
+
+            logger.info(f"Successfully retrieved unemployment rate for {location}")
+            return self._extract_result_data(result)
+
+        except ToolError as e:
+            logger.error(f"Tool error getting unemployment rate for {location}: {e}")
+            raise
+        except Exception as e:
+            logger.error(f"Error getting unemployment rate for {location}: {e}")
+            raise
+
+    async def get_top_industries(self, location: str, year: int = 2021, top_n: int = 10, sort_by: str = "employment") -> Dict[str, Any]:
+        """Get top industries from Census CBP."""
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
+
+        try:
+            logger.info(f"Requesting top {top_n} industries for: {location}")
+
+            result = await self.client.call_tool(
+                "get_top_industries",
+                {
+                    "location": location,
+                    "year": year,
+                    "top_n": top_n,
+                    "sort_by": sort_by
+                }
+            )
+
+            logger.info(f"Successfully retrieved top industries for {location}")
+            return self._extract_result_data(result)
+
+        except ToolError as e:
+            logger.error(f"Tool error getting top industries for {location}: {e}")
+            raise
+        except Exception as e:
+            logger.error(f"Error getting top industries for {location}: {e}")
+            raise
+
+    async def get_industry_breakdown(self, location: str, year: int = 2021, naics_level: int = 2) -> Dict[str, Any]:
+        """Get industry breakdown from Census CBP."""
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
+
+        try:
+            logger.info(f"Requesting industry breakdown for: {location}")
+
+            result = await self.client.call_tool(
+                "get_industry_breakdown",
+                {
+                    "location": location,
+                    "year": year,
+                    "naics_level": naics_level
+                }
+            )
+
+            logger.info(f"Successfully retrieved industry breakdown for {location}")
+            return self._extract_result_data(result)
+
+        except ToolError as e:
+            logger.error(f"Tool error getting industry breakdown for {location}: {e}")
+            raise
+        except Exception as e:
+            logger.error(f"Error getting industry breakdown for {location}: {e}")
+            raise
+
+    async def get_business_patterns(self, location: str, year: int = 2021, naics_code: str = None) -> Dict[str, Any]:
+        """Get business patterns from Census CBP."""
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
+
+        try:
+            logger.info(f"Requesting business patterns for: {location}")
+
+            params = {"location": location, "year": year}
+            if naics_code:
+                params["naics_code"] = naics_code
+
+            result = await self.client.call_tool(
+                "get_business_patterns",
+                params
+            )
+
+            logger.info(f"Successfully retrieved business patterns for {location}")
+            return self._extract_result_data(result)
+
+        except ToolError as e:
+            logger.error(f"Tool error getting business patterns for {location}: {e}")
+            raise
+        except Exception as e:
+            logger.error(f"Error getting business patterns for {location}: {e}")
+            raise
+
     async def resolve_location(self, location: str) -> Dict[str, Any]:
         """Resolve location name to standardized format."""
         if not self.client:
             raise RuntimeError("Client not initialized. Use async with statement.")
-        
+
         try:
             logger.info(f"Resolving location: {location}")
             
