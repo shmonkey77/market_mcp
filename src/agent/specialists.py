@@ -99,19 +99,26 @@ class DemographicsSpecialist(BaseSpecialist):
 
             # Generate insights if we have data
             if results["data"]:
+                # Get query context for focused analysis
+                primary_focus = state.get("primary_focus", "general_market")
+                specific_questions = state.get("specific_questions", [])
+                
                 insights_prompt = f"""
-                As a Demographics Specialist, analyze this demographic data and provide key insights:
+                As a Demographics Specialist, analyze this demographic data with focus on the user's specific query.
+
+                User Query: {state['user_query']}
+                Primary Focus: {primary_focus}
+                Specific Questions: {specific_questions}
 
                 Data: {serialize_to_dict(results['data'])}
 
-                Focus on:
-                - Population trends and patterns
-                - Age distribution and implications
-                - Diversity metrics
-                - Household characteristics
-                - Notable demographic features
+                Provide insights that directly relate to the user's query and focus area:
+                - Answer any demographic-related questions from the specific_questions list
+                - Highlight demographic patterns most relevant to {primary_focus}
+                - Focus on population characteristics that impact the user's area of interest
+                - Provide actionable demographic insights for the query context
 
-                Provide concise, actionable insights.
+                Keep insights concise and directly relevant to the user's needs.
                 """
 
                 response = await self.llm.ainvoke([HumanMessage(content=insights_prompt)])
@@ -247,49 +254,167 @@ class EconomicSpecialist(BaseSpecialist):
 
             # Generate comprehensive insights if we have data
             if results["data"]:
+                # Get query context for focused analysis
+                primary_focus = state.get("primary_focus", "general_market")
+                specific_questions = state.get("specific_questions", [])
+                
                 insights_prompt = f"""
-                As an Economic Specialist, analyze this comprehensive economic data and provide detailed insights:
+                As an Economic Specialist, analyze this economic data with focus on the user's specific query.
+
+                User Query: {state['user_query']}
+                Primary Focus: {primary_focus}
+                Specific Questions: {specific_questions}
 
                 Data: {serialize_to_dict(results['data'])}
 
-                Provide analysis covering:
+                Provide economic analysis that directly addresses the user's query:
+                - Answer any economic-related questions from the specific_questions list
+                - Focus on economic factors most relevant to {primary_focus}
+                - If query is industry-specific (like agriculture), emphasize that industry's economic profile
+                - Highlight labor market, income, and business metrics relevant to the user's interests
+                - Identify economic opportunities and challenges specific to the query context
 
-                1. **Labor Market Analysis**
-                   - Current unemployment rate and trends
-                   - Labor force participation
-                   - Employment growth/decline patterns
-
-                2. **Industry Composition**
-                   - Top industries by employment (with percentages)
-                   - Industry diversity and concentration
-                   - Key economic drivers
-
-                3. **Income & Wages**
-                   - Median household income
-                   - Income distribution insights
-                   - Purchasing power analysis
-
-                4. **Business Metrics**
-                   - Total establishments and employment
-                   - Business density (establishments per capita)
-                   - Payroll and economic output
-
-                5. **Competitive Landscape**
-                   - Market saturation indicators
-                   - Dominant sectors
-                   - Economic concentration risks
-
-                6. **Business Opportunities**
-                   - Underserved/growing sectors
-                   - High-growth industries
-                   - Market gaps and opportunities
-
-                Provide specific numbers, percentages, and actionable insights.
+                Include specific numbers, percentages, and actionable economic insights.
+                Keep analysis focused and directly relevant to the user's needs.
                 """
 
                 response = await self.llm.ainvoke([HumanMessage(content=insights_prompt)])
                 results["insights"] = response.content
                 logger.info(f"{self.name}: Generated comprehensive insights successfully")
+
+        except Exception as e:
+            logger.error(f"{self.name}: Error during execution: {e}")
+            results["error"] = str(e)
+
+        return results
+
+
+class DiscoverySpecialist(BaseSpecialist):
+    """
+    Specialist for discovering datasets on data.gov.
+    Handles: unfamiliar topics, dataset discovery, data exploration
+    """
+
+    def __init__(self):
+        super().__init__(
+            name="Discovery Specialist",
+            description="Expert in discovering federal and public datasets beyond core data sources"
+        )
+        self.discovery_keywords = [
+            "what data", "what datasets", "available data", "find data",
+            "search for", "data about", "datasets about", "what information"
+        ]
+        self.unfamiliar_topics = [
+            "agriculture", "farming", "crops", "livestock",
+            "federal contracts", "contracts", "procurement",
+            "crime", "safety", "police",
+            "education", "schools",
+            "health", "healthcare", "hospitals",
+            "environment", "pollution", "emissions",
+            "transportation", "roads", "traffic",
+            "housing", "real estate",
+            "energy", "utilities"
+        ]
+
+    async def can_handle(self, query: str, data_types: List[str]) -> bool:
+        """Check if query requires data.gov discovery."""
+        query_lower = query.lower()
+
+        # Explicit discovery queries
+        has_discovery_keywords = any(keyword in query_lower for keyword in self.discovery_keywords)
+
+        # Unfamiliar topics not in core data
+        has_unfamiliar_topic = any(topic in query_lower for topic in self.unfamiliar_topics)
+
+        # Core topics that should NOT trigger discovery
+        core_topics = [
+            "demographics", "population", "age", "gender", "race", "ethnicity",
+            "income", "median income", "household income",
+            "employment", "unemployment", "labor force", "jobs",
+            "business", "businesses", "establishments", "industry", "industries"
+        ]
+        has_only_core = any(topic in query_lower for topic in core_topics) and not has_discovery_keywords
+
+        # Trigger discovery if: has discovery keywords OR has unfamiliar topic AND not core-only
+        return (has_discovery_keywords or has_unfamiliar_topic) and not has_only_core
+
+    async def execute(self, state: MarketAnalysisState, mcp_client: MCPMarketAnalysisClient) -> Dict[str, Any]:
+        """Search data.gov for relevant datasets."""
+        logger.info(f"{self.name}: Searching for datasets on data.gov")
+
+        results = {
+            "specialist": self.name,
+            "data": {},
+            "insights": "",
+            "locations": []
+        }
+
+        try:
+            # Extract search topics from query
+            query = state['user_query']
+
+            # Search for each location
+            for location_info in state["parsed_locations"]:
+                location = location_info["name"]
+                results["locations"].append(location)
+
+                logger.info(f"{self.name}: Searching data.gov for {query} in {location}")
+
+                # Perform search
+                search_results = await mcp_client.search_datagov(
+                    query=query,
+                    location=location,
+                    max_results=10
+                )
+
+                if "error" not in search_results:
+                    results["data"][location] = search_results
+                    logger.info(f"{self.name}: Found {search_results.get('total_count', 0)} datasets for {location}")
+                else:
+                    logger.warning(f"{self.name}: Error searching for {location}: {search_results['error']}")
+
+            # If no locations, do a general search
+            if not state["parsed_locations"]:
+                logger.info(f"{self.name}: Performing general search for: {query}")
+
+                search_results = await mcp_client.search_datagov(
+                    query=query,
+                    location=None,
+                    max_results=10
+                )
+
+                if "error" not in search_results:
+                    results["data"]["general"] = search_results
+                    logger.info(f"{self.name}: Found {search_results.get('total_count', 0)} datasets")
+
+            # Generate insights about discovered datasets
+            if results["data"]:
+                primary_focus = state.get("primary_focus", "data discovery")
+                specific_questions = state.get("specific_questions", [])
+
+                insights_prompt = f"""
+                As a Discovery Specialist, analyze these dataset search results to help the user find relevant data sources.
+
+                User Query: {state['user_query']}
+                Primary Focus: {primary_focus}
+                Specific Questions: {specific_questions}
+
+                Search Results: {serialize_to_dict(results['data'])}
+
+                Provide a discovery report that:
+                - Summarizes the types of datasets found
+                - Highlights the most relevant datasets for the user's query
+                - Notes which datasets have API access for programmatic use
+                - Identifies the key government agencies providing this data
+                - Suggests which datasets would be most valuable for the user's needs
+                - Answers any dataset-related questions from the specific_questions list
+
+                Format as a helpful guide to the discovered data sources.
+                """
+
+                response = await self.llm.ainvoke([HumanMessage(content=insights_prompt)])
+                results["insights"] = response.content
+                logger.info(f"{self.name}: Generated discovery insights successfully")
 
         except Exception as e:
             logger.error(f"{self.name}: Error during execution: {e}")
@@ -358,21 +483,29 @@ class GeographicSpecialist(BaseSpecialist):
                 else:
                     logger.warning(f"{self.name}: Could not resolve {location}")
 
-            # gen geographic insights
+            # Generate geographic insights
             if results["data"]:
+                # Get query context for focused analysis
+                primary_focus = state.get("primary_focus", "general_market")
+                specific_questions = state.get("specific_questions", [])
+                
                 insights_prompt = f"""
-                As a Geographic Specialist, analyze these locations and provide insights:
+                As a Geographic Specialist, analyze these locations with focus on the user's specific query.
+
+                User Query: {state['user_query']}
+                Primary Focus: {primary_focus}
+                Specific Questions: {specific_questions}
 
                 Locations: {serialize_to_dict(results['data'])}
 
-                Focus on:
-                - Location characteristics and context
-                - Geographic relationships between locations
-                - Regional patterns and implications
-                - Spatial distribution insights
-                - Comparative geographic features
+                Provide geographic analysis that directly addresses the user's query:
+                - Answer any location-related questions from the specific_questions list
+                - Focus on geographic factors most relevant to {primary_focus}
+                - Highlight location characteristics that impact the user's area of interest
+                - Provide regional context and comparisons relevant to the query
+                - Identify geographic advantages or challenges for the user's focus area
 
-                Provide concise, actionable insights.
+                Keep insights concise and directly relevant to the user's needs.
                 """
 
                 response = await self.llm.ainvoke([HumanMessage(content=insights_prompt)])
@@ -390,7 +523,8 @@ class GeographicSpecialist(BaseSpecialist):
 SPECIALISTS = {
     "demographics": DemographicsSpecialist,
     "economic": EconomicSpecialist,
-    "geographic": GeographicSpecialist
+    "geographic": GeographicSpecialist,
+    "discovery": DiscoverySpecialist
 }
 
 

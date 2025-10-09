@@ -10,6 +10,7 @@ Uses both ACS 1-year (2023) and 5-year (2019-2023) estimates for comprehensive c
 
 import asyncio
 import logging
+import time
 from typing import Dict, Any, Optional
 
 from mcp.server.fastmcp import FastMCP
@@ -19,10 +20,24 @@ from clients.census_client import CensusAPIClient
 from services.demographic_service import DemographicService
 from services.employment_service import EmploymentService
 from services.business_service import BusinessService
+from services.discovery_service import DiscoveryService
 
-# Configure logging
-logging.basicConfig(level=getattr(logging, Config.LOG_LEVEL))
-logger = logging.getLogger(__name__)
+# Import centralized logging
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from logging_config import (
+    setup_mcp_logging, 
+    log_server_startup, 
+    log_server_ready,
+    log_request_start,
+    log_request_success,
+    log_request_error,
+    log_data_summary
+)
+
+# Configure logging with enhanced formatting
+logger = setup_mcp_logging(Config.LOG_LEVEL)
 
 # Initialize FastMCP server
 mcp = FastMCP("Market Analysis MCP Server")
@@ -31,41 +46,59 @@ mcp = FastMCP("Market Analysis MCP Server")
 demographic_service: Optional[DemographicService] = None
 employment_service: Optional[EmploymentService] = None
 business_service: Optional[BusinessService] = None
+discovery_service: Optional[DiscoveryService] = None
 
 async def ensure_services_initialized():
     """Initialize services if needed."""
-    global demographic_service, employment_service, business_service
+    global demographic_service, employment_service, business_service, discovery_service
 
     if demographic_service is None:
         try:
+            logger.info("🔧 Initializing MCP services...")
+            start_time = time.time()
+            
             # Validate configuration
             Config.validate()
+            logger.info("✅ Configuration validated")
 
             # Log API key status
             if Config.CENSUS_API_KEY:
-                logger.info(f"Using Census API key: {Config.CENSUS_API_KEY[:8]}...")
+                logger.info(f"🔑 Using Census API key: {Config.CENSUS_API_KEY[:8]}...")
             else:
-                logger.warning("No Census API key found - using public access (rate limited)")
+                logger.warning("⚠️  No Census API key found - using public access (rate limited)")
 
-            # Initialize services
+            # Initialize Census client
+            logger.info("📊 Initializing Census API client...")
             census_client = CensusAPIClient(Config)
             await census_client.__aenter__()  # Initialize async client
+            logger.info("✅ Census API client initialized")
 
+            # Initialize demographic service
+            logger.info("👥 Initializing demographic service...")
             demographic_service = DemographicService(census_client)
             await demographic_service.initialize()
+            logger.info("✅ Demographic service initialized")
 
             # Initialize BLS employment service
+            logger.info("💼 Initializing employment service...")
             employment_service = EmploymentService()
-            logger.info("Employment service initialized")
+            logger.info("✅ Employment service initialized")
 
             # Initialize CBP business service
+            logger.info("🏢 Initializing business service...")
             business_service = BusinessService()
-            logger.info("Business service initialized")
+            logger.info("✅ Business service initialized")
 
-            logger.info("All services initialized successfully")
+            # Initialize discovery service for data.gov search
+            logger.info("🔍 Initializing discovery service...")
+            discovery_service = DiscoveryService()
+            logger.info("✅ Discovery service initialized")
+
+            total_time = time.time() - start_time
+            logger.info(f"🎉 All services initialized successfully in {total_time:.2f}s")
 
         except Exception as e:
-            logger.error(f"Service initialization failed: {e}")
+            logger.error(f"❌ Service initialization failed: {e}")
             raise
 
 
@@ -85,9 +118,22 @@ async def get_county_demographics(location: str) -> Dict[str, Any]:
         Structured demographic data including population, age, gender, race,
         ethnicity, and income statistics with both 1-year and 5-year estimates
     """
-    await ensure_services_initialized()
-    profile = await demographic_service.get_county_demographics(location)
-    return profile.to_dict()
+    log_request_start(logger, "get_county_demographics", {"location": location})
+    start_time = time.time()
+    
+    try:
+        await ensure_services_initialized()
+        profile = await demographic_service.get_county_demographics(location)
+        
+        duration = time.time() - start_time
+        log_request_success(logger, "get_county_demographics", duration)
+        log_data_summary(logger, "demographic", 1, location)
+        
+        return profile.to_dict()
+    except Exception as e:
+        duration = time.time() - start_time
+        log_request_error(logger, "get_county_demographics", e, duration)
+        raise
 
 @mcp.tool()
 async def get_state_demographics(state: str) -> Dict[str, Any]:
@@ -397,6 +443,65 @@ async def get_top_industries(
     """
     await ensure_services_initialized()
     return await business_service.get_top_industries(location, year, top_n, sort_by)
+
+
+# ============================================================================
+# Data.gov Discovery Tools
+# ============================================================================
+
+@mcp.tool()
+async def search_datagov(
+    query: str,
+    location: str = None,
+    max_results: int = 10
+) -> Dict[str, Any]:
+    """
+    Search data.gov catalog for datasets on any topic.
+
+    Use this tool when:
+    - User asks "what data is available" or "find datasets about X"
+    - Query is about topics outside core data (demographics, employment, business)
+    - Need to discover unfamiliar data sources (agriculture, contracts, crime, etc.)
+
+    Args:
+        query: Search query (e.g., "agriculture", "federal contracts", "crime statistics")
+        location: Optional location filter (e.g., "Fresno County", "California")
+        max_results: Maximum number of results to return (default: 10, max: 100)
+
+    Returns:
+        Search results including:
+        - total_count: Total number of matching datasets
+        - datasets: List with title, description, organization, resources, URL
+        - summary: Human-readable summary of findings
+        - Each dataset includes info about API availability
+
+    Examples:
+        - "What agricultural datasets exist for Fresno County?"
+        - "Find federal contract data for California"
+        - "Search for crime statistics datasets"
+
+    Agent Routing Logic:
+    - IF query is about demographics/employment/business → use Census/BLS/CBP tools
+    - IF query asks "what data" or mentions unfamiliar topics → use this tool
+    - Can combine both: e.g., get demographics from Census + search contracts on data.gov
+    """
+    await ensure_services_initialized()
+    return await discovery_service.search_datasets(query, location, max_results)
+
+
+@mcp.tool()
+async def get_dataset_details(dataset_id: str) -> Dict[str, Any]:
+    """
+    Get detailed information about a specific data.gov dataset.
+
+    Args:
+        dataset_id: Dataset identifier (name or ID from search results)
+
+    Returns:
+        Detailed dataset metadata including all resources, tags, and full description
+    """
+    await ensure_services_initialized()
+    return await discovery_service.get_dataset_info(dataset_id)
 
 
 if __name__ == "__main__":

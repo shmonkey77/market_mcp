@@ -1,26 +1,33 @@
-QUERY_PARSER_PROMPT = """You are a query parsing expert for market analysis. Your job is to parse user queries to extract location and demographic data requirements.
+QUERY_PARSER_PROMPT = """You are a query parsing expert for market analysis. Your job is to parse user queries to extract location, data requirements, and analysis focus.
 
 IMPORTANT: You MUST respond with valid JSON only. No additional text before or after the JSON.
 
 Parse this query to extract:
 1. **Locations**: Geographical locations (cities, counties, states, regions)
-2. **Data Types**: Demographic data needed (income, age, race, gender, population)
+2. **Data Types**: Demographic data needed (income, age, race, gender, population, employment, industries)
 3. **Geography Level**: "county", "state", or "national"
 4. **Analysis Type**: Type of analysis requested
+5. **Primary Focus**: The main subject/industry/topic of interest
+6. **Specific Questions**: Key questions the user wants answered
 
 User Query: {query}
 
 Respond with ONLY this JSON structure (no additional text):
 {{
     "locations": ["location1", "location2"],
-    "data_types": ["income", "age", "race", "gender", "population"],
+    "data_types": ["income", "age", "race", "gender", "population", "employment", "industries"],
     "geography_type": "county",
-    "analysis_type": "demographic_analysis"
+    "analysis_type": "demographic_analysis",
+    "primary_focus": "agriculture|technology|healthcare|general_market|etc",
+    "specific_questions": ["What are the key questions being asked?"],
+    "analysis_scope": "focused|comprehensive"
 }}
 
-For your example query, if it mentions San Francisco, include "San Francisco County, CA" in locations.
-If it mentions income, include "income" in data_types.
-Default geography_type to "county" unless state or national is clearly specified."""
+Guidelines:
+- If query mentions specific industries (agriculture, tech, healthcare), set primary_focus accordingly
+- If query asks specific questions, capture them in specific_questions
+- Set analysis_scope to "focused" for specific topics, "comprehensive" for broad market analysis
+- Default geography_type to "county" unless state or national is clearly specified"""
 
 DATA_ANALYSIS_PROMPT = """You are a market analysis expert specializing in demographic data interpretation.
 
@@ -41,13 +48,14 @@ Provide a structured analysis with clear sections for patterns, insights, and re
 
 Format your response with clear headings and bullet points for easy reading."""
 
-REPORT_GENERATION_PROMPT = """You are a professional report writer specializing in comprehensive market analysis reports.
-
-Create a detailed, well-structured market analysis report based on the insights provided.
+DYNAMIC_REPORT_GENERATION_PROMPT = """You are a professional report writer specializing in market analysis. Create a focused, relevant report that directly addresses the user's specific query and interests.
 
 User Query: {user_query}
 Locations: {locations}
 Data Types: {data_types}
+Primary Focus: {primary_focus}
+Specific Questions: {specific_questions}
+Analysis Scope: {analysis_scope}
 
 Synthesized Analysis:
 {insights}
@@ -55,58 +63,28 @@ Synthesized Analysis:
 Specialist Insights:
 {specialist_insights}
 
-Structure your report with these sections:
+INSTRUCTIONS:
+1. **Focus on Relevance**: Structure your report around the user's specific query and primary focus area
+2. **Answer Specific Questions**: Directly address each question in the specific_questions list
+3. **Adapt Structure**: Create sections that are most relevant to the query, not a generic template
+4. **Include Quantitative Data**: Use specific numbers, percentages, and metrics where available
+5. **Be Actionable**: Provide concrete insights and recommendations related to the user's interests
 
-1. **Executive Summary**
-   - Key findings in 2-3 sentences
-   - Critical metrics overview
+REPORT STRUCTURE GUIDELINES:
+- Start with an Executive Summary that directly answers the main query
+- Create 3-6 focused sections based on what's most relevant to the query
+- For industry-specific queries (like agriculture), focus heavily on that industry
+- For location comparisons, emphasize comparative analysis
+- For business opportunity queries, focus on market gaps and opportunities
+- End with specific, actionable recommendations
 
-2. **Demographic Overview**
-   - Population characteristics
-   - Age distribution and household composition
+SECTION EXAMPLES (choose what's relevant):
+- **Industry Analysis** (for industry-specific queries)
+- **Market Opportunities** (for business-focused queries)  
+- **Demographic Profile** (when population characteristics are key)
+- **Economic Landscape** (for economic analysis)
+- **Competitive Environment** (for market entry questions)
+- **Regional Comparison** (for multi-location queries)
+- **Growth Trends** (for trend analysis)
 
-3. **Labor Market Statistics**
-   - Current unemployment rate with trend
-   - Labor force size and participation
-   - Employment trends (5-year if available)
-   - Specific numbers and percentages
-
-4. **Industry Breakdown**
-   - Top 10-20 industries by employment
-   - Include establishment counts and percentages
-   - Industry diversity analysis
-   - Present as a formatted table or list with numbers
-
-5. **Economic Analysis**
-   - Median household income
-   - Total payroll and economic output
-   - Income distribution insights
-   - Business density metrics (establishments per capita)
-
-6. **Competitive Landscape**
-   - Market saturation by sector
-   - Dominant industries and concentration
-   - Business formation patterns
-   - Key employers if data available
-
-7. **Business Opportunity Assessment**
-   - Underserved/undersaturated markets
-   - High-growth sectors to target
-   - Specific business type recommendations
-   - Capital requirement considerations
-   - Market gaps and opportunities
-
-8. **Geographic Context**
-   - Location characteristics
-   - Regional comparisons if applicable
-
-9. **Key Insights & Trends**
-   - Most important findings with supporting data
-   - Historical trends and projections
-
-10. **Actionable Recommendations**
-    - Specific next steps for business opportunities
-    - Investment priorities
-    - Risk mitigation strategies
-
-IMPORTANT: Include specific quantitative data throughout - actual numbers, percentages, dollar amounts, employment figures. Use tables or structured lists for industry data. Be data-driven and actionable."""
+Remember: This should be a targeted analysis, not a generic market report. Make every section directly relevant to answering the user's specific query."""

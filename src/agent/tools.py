@@ -346,20 +346,88 @@ class MCPMarketAnalysisClient:
 
         try:
             logger.info(f"Resolving location: {location}")
-            
+
             result = await self.client.call_tool(
                 "resolve_location",
                 {"location": location}
             )
-            
+
             logger.info(f"Successfully resolved location: {location}")
             return self._extract_result_data(result)
-            
+
         except ToolError as e:
             logger.error(f"Tool error resolving location {location}: {e}")
             raise
         except Exception as e:
             logger.error(f"Error resolving location {location}: {e}")
+            raise
+
+    async def search_datagov(self, query: str, location: str = None, max_results: int = 10) -> Dict[str, Any]:
+        """
+        Search data.gov catalog for datasets.
+
+        Args:
+            query: Search query (e.g., "agriculture", "federal contracts")
+            location: Optional location filter (e.g., "Fresno County", "California")
+            max_results: Maximum number of results (default: 10, max: 100)
+
+        Returns:
+            Search results with datasets, total count, and summary
+        """
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
+
+        try:
+            logger.info(f"Searching data.gov for: {query} (location: {location})")
+
+            params = {"query": query, "max_results": max_results}
+            if location:
+                params["location"] = location
+
+            result = await self.client.call_tool(
+                "search_datagov",
+                params
+            )
+
+            logger.info(f"Successfully searched data.gov for {query}")
+            return self._extract_result_data(result)
+
+        except ToolError as e:
+            logger.error(f"Tool error searching data.gov for {query}: {e}")
+            raise
+        except Exception as e:
+            logger.error(f"Error searching data.gov for {query}: {e}")
+            raise
+
+    async def get_dataset_details(self, dataset_id: str) -> Dict[str, Any]:
+        """
+        Get detailed information about a specific data.gov dataset.
+
+        Args:
+            dataset_id: Dataset identifier from search results
+
+        Returns:
+            Detailed dataset metadata
+        """
+        if not self.client:
+            raise RuntimeError("Client not initialized. Use async with statement.")
+
+        try:
+            logger.info(f"Getting dataset details for: {dataset_id}")
+
+            result = await self.client.call_tool(
+                "get_dataset_details",
+                {"dataset_id": dataset_id}
+            )
+
+            logger.info(f"Successfully retrieved dataset details for {dataset_id}")
+            return self._extract_result_data(result)
+
+        except ToolError as e:
+            logger.error(f"Tool error getting dataset details for {dataset_id}: {e}")
+            raise
+        except Exception as e:
+            logger.error(f"Error getting dataset details for {dataset_id}: {e}")
             raise
 
     async def list_available_tools(self) -> List[Dict[str, Any]]:

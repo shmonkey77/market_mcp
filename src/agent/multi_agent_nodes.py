@@ -15,12 +15,12 @@ try:
     from .state import MarketAnalysisState
     from .specialists import get_all_specialists, get_specialist
     from .tools import MCPMarketAnalysisClient, serialize_to_dict
-    from .prompts import QUERY_PARSER_PROMPT, REPORT_GENERATION_PROMPT
+    from .prompts import QUERY_PARSER_PROMPT, DYNAMIC_REPORT_GENERATION_PROMPT
 except ImportError:
     from state import MarketAnalysisState
     from specialists import get_all_specialists, get_specialist
     from tools import MCPMarketAnalysisClient, serialize_to_dict
-    from prompts import QUERY_PARSER_PROMPT, REPORT_GENERATION_PROMPT
+    from prompts import QUERY_PARSER_PROMPT, DYNAMIC_REPORT_GENERATION_PROMPT
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +69,12 @@ async def parse_and_route_node(state: MarketAnalysisState) -> MarketAnalysisStat
             for loc in locations
         ]
         state["requested_data_types"] = parsed_data.get("data_types", [])
+        
+        # Store new dynamic analysis fields
+        state["primary_focus"] = parsed_data.get("primary_focus", "general_market")
+        state["specific_questions"] = parsed_data.get("specific_questions", [])
+        state["analysis_scope"] = parsed_data.get("analysis_scope", "comprehensive")
+        state["analysis_type"] = parsed_data.get("analysis_type", "market_analysis")
 
         # Determine which specialists are needed
         specialists = get_all_specialists()
@@ -203,23 +209,26 @@ async def synthesize_analysis_node(state: MarketAnalysisState) -> MarketAnalysis
                     "locations": result.get("locations", [])
                 })
 
-        # create insights
+        # Create focused synthesis
         synthesis_prompt = f"""
-        You are an Analysis Agent tasked with synthesizing insights from multiple specialist agents.
+        You are an Analysis Agent tasked with synthesizing insights from multiple specialist agents to directly answer the user's specific query.
 
         User Query: {state['user_query']}
+        Primary Focus: {state.get('primary_focus', 'general_market')}
+        Specific Questions: {state.get('specific_questions', [])}
+        Analysis Scope: {state.get('analysis_scope', 'comprehensive')}
 
         Specialist Insights:
         {json.dumps(specialist_insights, indent=2)}
 
         Your task:
-        1. Identify common patterns and themes across specialists
-        2. Find correlations between different data domains (demographics, economics, geography)
-        3. Highlight key insights that directly answer the user's query
-        4. Note any contradictions or areas needing clarification
-        5. Provide actionable conclusions
+        1. **Answer the User's Query**: Directly address the main question and any specific questions asked
+        2. **Focus on Relevance**: Emphasize insights most relevant to the primary focus area
+        3. **Integrate Perspectives**: Combine demographic, economic, and geographic insights that relate to the query
+        4. **Identify Key Patterns**: Highlight patterns and correlations that answer the user's specific interests
+        5. **Provide Actionable Insights**: Focus on conclusions that help with the user's stated or implied goals
 
-        Generate a comprehensive synthesis that integrates all specialist perspectives.
+        Generate a focused synthesis that directly answers the user's query rather than a generic market overview.
         """
 
         response = await llm.ainvoke([HumanMessage(content=synthesis_prompt)])
@@ -269,10 +278,13 @@ async def generate_final_report_node(state: MarketAnalysisState) -> MarketAnalys
             if "insights" in result:
                 specialist_summaries.append(f"\n{specialist_name}:\n{result['insights']}")
 
-        formatted_prompt = REPORT_GENERATION_PROMPT.format(
+        formatted_prompt = DYNAMIC_REPORT_GENERATION_PROMPT.format(
             user_query=state["user_query"],
             locations=", ".join(locations_list),
             data_types=", ".join(state["requested_data_types"]),
+            primary_focus=state.get("primary_focus", "general_market"),
+            specific_questions=state.get("specific_questions", []),
+            analysis_scope=state.get("analysis_scope", "comprehensive"),
             insights=state["analysis_insights"]["synthesis"],
             specialist_insights="\n".join(specialist_summaries)
         )
