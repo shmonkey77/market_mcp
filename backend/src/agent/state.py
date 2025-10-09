@@ -14,7 +14,7 @@ class MarketAnalysisState(TypedDict):
 
     requested_data_types: List[str]
 
-    # New fields for dynamic analysis
+    # allow for dynamic response
     primary_focus: Optional[str]
     specific_questions: List[str]
     analysis_scope: Optional[str]

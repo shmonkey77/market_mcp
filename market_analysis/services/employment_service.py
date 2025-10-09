@@ -1,7 +1,3 @@
-"""
-Service for employment data from Bureau of Labor Statistics.
-"""
-
 import logging
 from typing import Dict, Any, Optional
 

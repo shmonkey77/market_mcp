@@ -1,7 +1,3 @@
-"""
-Service for business patterns data from Census County Business Patterns.
-"""
-
 import logging
 from typing import Dict, Any, Optional
 

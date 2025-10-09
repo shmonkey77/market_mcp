@@ -209,7 +209,7 @@ async def synthesize_analysis_node(state: MarketAnalysisState) -> MarketAnalysis
                     "locations": result.get("locations", [])
                 })
 
-        # Create focused synthesis
+        # Create focused synthesis of info
         synthesis_prompt = f"""
         You are an Analysis Agent tasked with synthesizing insights from multiple specialist agents to directly answer the user's specific query.
 

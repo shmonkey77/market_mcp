@@ -1,8 +1,3 @@
-"""
-Bureau of Labor Statistics (BLS) API client.
-Provides access to employment, unemployment, and wage data.
-"""
-
 import os
 import logging
 from typing import Dict, Any, List, Optional

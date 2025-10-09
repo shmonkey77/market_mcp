@@ -1,7 +1,3 @@
-"""
-Demographic data service for business logic and data orchestration.
-"""
-
 import logging
 from typing import Optional
 

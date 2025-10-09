@@ -1,7 +1,3 @@
-"""
-Census API client for fetching demographic data.
-"""
-
 import logging
 from typing import List, Dict, Any
 import httpx

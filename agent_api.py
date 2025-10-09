@@ -1,8 +1,3 @@
-"""
-FastAPI server for the Market Analysis AI Agent.
-Provides REST API endpoints to interact with the multi-agent system.
-"""
-
 import asyncio
 import logging
 from typing import Dict, Any, Optional
@@ -12,14 +7,21 @@ from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from src.agent.market_agent import create_market_agent, MarketAnalysisAgent
+from backend.src.agent.market_agent import create_market_agent, MarketAnalysisAgent
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+# Import centralized logging
+from logging_config import (
+    setup_agent_logging, 
+    log_server_startup, 
+    log_server_ready,
+    log_server_shutdown,
+    log_request_start,
+    log_request_success,
+    log_request_error
 )
-logger = logging.getLogger(__name__)
+
+# Configure enhanced logging
+logger = setup_agent_logging()
 
 # Global agent instance
 agent: Optional[MarketAnalysisAgent] = None
@@ -30,18 +32,20 @@ async def lifespan(app: FastAPI):
     """Initialize and cleanup the agent on startup/shutdown."""
     global agent
 
-    logger.info("Starting Market Analysis AI Agent server...")
+    log_server_startup(logger, "Agent API Server", 8001, "Multi-agent market analysis system")
 
     try:
         # Initialize the agent
+        logger.info("🤖 Initializing Market Analysis Agent...")
         agent = await create_market_agent()
         logger.info("✅ Agent initialized successfully")
+        log_server_ready(logger, "Agent API Server", 8001)
         yield
     except Exception as e:
-        logger.error(f"Failed to initialize agent: {e}")
+        logger.error(f"❌ Failed to initialize agent: {e}")
         raise
     finally:
-        logger.info("Shutting down Market Analysis AI Agent server...")
+        log_server_shutdown(logger, "Agent API Server")
         agent = None
 
 
@@ -68,13 +72,6 @@ class AnalysisRequest(BaseModel):
     """Request model for market analysis."""
     query: str = Field(..., description="Natural language query for market analysis", min_length=1)
 
-    class Config:
-        json_schema_extra = {
-            "example": {
-                "query": "Get me median income for Santa Clara County, California"
-            }
-        }
-
 
 class AnalysisResponse(BaseModel):
     """Response model for market analysis."""
@@ -85,19 +82,6 @@ class AnalysisResponse(BaseModel):
     specialists_used: Optional[list] = None
     report: Optional[str] = None
     error: Optional[str] = None
-
-    class Config:
-        json_schema_extra = {
-            "example": {
-                "success": True,
-                "query": "Get me median income for Santa Clara County, California",
-                "locations_analyzed": ["Santa Clara County, California"],
-                "data_types": ["income"],
-                "specialists_used": ["Economic Specialist", "Geographic Specialist"],
-                "report": "# Market Analysis Report...",
-                "error": None
-            }
-        }
 
 
 class HealthResponse(BaseModel):
@@ -142,20 +126,12 @@ async def get_workflow():
 
 @app.post("/analyze", response_model=AnalysisResponse)
 async def analyze_market(request: AnalysisRequest):
-    """
-    Analyze market based on natural language query.
-
-    The multi-agent system will:
-    1. Parse the query and route to appropriate specialists
-    2. Execute specialists in parallel (Demographics, Economic, Geographic)
-    3. Synthesize insights from all specialists
-    4. Generate a comprehensive market analysis report
-    """
+    """Analyze market based on natural language query."""
     if agent is None:
         raise HTTPException(status_code=503, detail="Agent not initialized")
 
     try:
-        logger.info(f"Received analysis request: {request.query}")
+        log_request_start(logger, "analyze_market", {"query": request.query})
 
         # Run analysis
         result = await agent.analyze_market(request.query)
@@ -177,14 +153,19 @@ async def analyze_market(request: AnalysisRequest):
         )
 
         if result["success"]:
-            logger.info(f"Analysis completed successfully for: {request.query}")
+            log_request_success(logger, "analyze_market")
+            logger.info(f"📊 Analysis completed for query: '{request.query}'")
+            if result.get("locations_analyzed"):
+                logger.info(f"📍 Locations analyzed: {', '.join(result['locations_analyzed'])}")
+            if result.get("data_types"):
+                logger.info(f"📈 Data types retrieved: {', '.join(result['data_types'])}")
         else:
-            logger.error(f"Analysis failed: {result.get('error')}")
+            log_request_error(logger, "analyze_market", Exception(result.get('error', 'Unknown error')))
 
         return response
 
     except Exception as e:
-        logger.error(f"Error processing analysis request: {e}", exc_info=True)
+        log_request_error(logger, "analyze_market", e)
         raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
 
 

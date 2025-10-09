@@ -1,8 +1,3 @@
-"""
-Service for discovering datasets on data.gov.
-Provides intelligent routing and search capabilities for unfamiliar data topics.
-"""
-
 import logging
 from typing import Dict, Any, Optional, List
 

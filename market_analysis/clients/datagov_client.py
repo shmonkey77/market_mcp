@@ -1,8 +1,3 @@
-"""
-Data.gov CKAN API client.
-Provides access to the data.gov catalog for discovering datasets.
-"""
-
 import logging
 from typing import Dict, Any, List, Optional
 import httpx

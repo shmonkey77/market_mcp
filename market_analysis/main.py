@@ -1,13 +1,3 @@
-"""
-Market Analysis MCP Server - Refactored Entry Point
-
-A comprehensive MCP server for demographic and market analysis using Census ACS data.
-Provides county, state, and national level demographic data including population,
-age distribution, gender, race, ethnicity, and income statistics.
-
-Uses both ACS 1-year (2023) and 5-year (2019-2023) estimates for comprehensive coverage.
-"""
-
 import asyncio
 import logging
 import time
@@ -104,20 +94,7 @@ async def ensure_services_initialized():
 
 @mcp.tool()
 async def get_county_demographics(location: str) -> Dict[str, Any]:
-    """
-    Retrieve comprehensive demographic data for a US county.
-
-    Provides population, age distribution, gender breakdown, racial composition,
-    Hispanic origin statistics, and median household income using both ACS
-    1-year (2023) and 5-year (2019-2023) estimates.
-
-    Args:
-        location: County name (e.g., "Travis County, Texas") or 5-digit FIPS code
-
-    Returns:
-        Structured demographic data including population, age, gender, race,
-        ethnicity, and income statistics with both 1-year and 5-year estimates
-    """
+    """Retrieve comprehensive demographic data for a US county."""
     log_request_start(logger, "get_county_demographics", {"location": location})
     start_time = time.time()
     
@@ -137,54 +114,21 @@ async def get_county_demographics(location: str) -> Dict[str, Any]:
 
 @mcp.tool()
 async def get_state_demographics(state: str) -> Dict[str, Any]:
-    """
-    Retrieve comprehensive demographic data for a US state.
-
-    Provides state-level population, age distribution, gender breakdown,
-    racial composition, Hispanic origin statistics, and median household
-    income using both ACS 1-year (2023) and 5-year (2019-2023) estimates.
-
-    Args:
-        state: State name (e.g., "Texas") or 2-digit state FIPS code
-
-    Returns:
-        Structured demographic data for the entire state
-    """
+    """Retrieve comprehensive demographic data for a US state."""
     await ensure_services_initialized()
     profile = await demographic_service.get_state_demographics(state)
     return profile.to_dict()
 
 @mcp.tool()
 async def get_national_demographics() -> Dict[str, Any]:
-    """
-    Retrieve comprehensive demographic data for the United States.
-
-    Provides national-level population, age distribution, gender breakdown,
-    racial composition, Hispanic origin statistics, and median household
-    income using both ACS 1-year (2023) and 5-year (2019-2023) estimates.
-
-    Returns:
-        Structured demographic data for the entire United States
-    """
+    """Retrieve comprehensive demographic data for the United States."""
     await ensure_services_initialized()
     profile = await demographic_service.get_national_demographics()
     return profile.to_dict()
 
 @mcp.tool()
 async def get_demographic_profile(location: str, geography_type: str = "auto") -> Dict[str, Any]:
-    """
-    Get demographic profile for any location with automatic geography detection.
-
-    This unified tool automatically determines if the location is a county, state,
-    or national level request and returns the appropriate demographic data.
-
-    Args:
-        location: Location name (e.g., "Travis County, Texas", "Texas", "United States")
-        geography_type: Optional geography type hint ("county", "state", "national", "auto")
-
-    Returns:
-        Comprehensive demographic profile for the specified location
-    """
+    """Get demographic profile for any location with automatic geography detection."""
     await ensure_services_initialized()
 
     location_lower = location.lower().strip()
@@ -212,16 +156,7 @@ async def get_demographic_profile(location: str, geography_type: str = "auto") -
 
 @mcp.tool()
 async def get_locations_list(geography_type: str = "county", state: str = None) -> Dict[str, Any]:
-    """
-    Get a list of available locations for demographic queries.
-
-    Args:
-        geography_type: Type of geography ("county", "state")
-        state: Optional state filter for counties (e.g., "Texas", "TX")
-
-    Returns:
-        List of available locations with their identifiers
-    """
+    """Get a list of available locations for demographic queries."""
     await ensure_services_initialized()
 
     if geography_type == "state":
@@ -257,15 +192,7 @@ async def get_locations_list(geography_type: str = "county", state: str = None) 
 
 @mcp.tool()
 async def resolve_location(location: str) -> Dict[str, Any]:
-    """
-    Resolve a location string to its standardized identifiers and metadata.
-
-    Args:
-        location: Location name or code to resolve
-
-    Returns:
-        Resolved location information including FIPS codes, full names, and geography type
-    """
+    """Resolve a location string to its standardized identifiers and metadata."""
     await ensure_services_initialized()
 
     location_lower = location.lower().strip()
@@ -324,40 +251,14 @@ async def resolve_location(location: str) -> Dict[str, Any]:
 
 @mcp.tool()
 async def get_employment_statistics(location: str, years: int = 5) -> Dict[str, Any]:
-    """
-    Get comprehensive employment statistics from Bureau of Labor Statistics.
-
-    Provides labor force, employed, unemployed, and unemployment rate data
-    with historical time series.
-
-    Args:
-        location: Location name (e.g., "Santa Clara County, California" or "California")
-        years: Number of years of historical data (default: 5)
-
-    Returns:
-        Employment statistics including:
-        - Labor force size
-        - Number employed
-        - Number unemployed
-        - Unemployment rate
-        - Historical time series for each metric
-    """
+    """Get comprehensive employment statistics from Bureau of Labor Statistics."""
     await ensure_services_initialized()
     return await employment_service.get_employment_stats(location, years)
 
 
 @mcp.tool()
 async def get_unemployment_rate(location: str, years: int = 5) -> Dict[str, Any]:
-    """
-    Get unemployment rate for a location from Bureau of Labor Statistics.
-
-    Args:
-        location: Location name (e.g., "Santa Clara County, California")
-        years: Number of years of historical data (default: 5)
-
-    Returns:
-        Unemployment rate data with historical time series
-    """
+    """Get unemployment rate for a location from Bureau of Labor Statistics."""
     await ensure_services_initialized()
     return await employment_service.get_unemployment_rate(location, years)
 
@@ -372,26 +273,7 @@ async def get_business_patterns(
     year: int = 2021,
     naics_code: str = None
 ) -> Dict[str, Any]:
-    """
-    Get County Business Patterns data showing business establishments and employment by industry.
-
-    Args:
-        location: Location name (e.g., "Santa Clara County, California")
-        year: Data year (2017-2021 available, default: 2021)
-        naics_code: Optional NAICS industry code for filtering (2-6 digits)
-
-    Returns:
-        Business patterns data including:
-        - Number of establishments by industry
-        - Employment by industry
-        - Annual payroll by industry
-        - NAICS industry classifications
-
-    Example NAICS codes:
-        - 62: Health Care and Social Assistance
-        - 54: Professional, Scientific, and Technical Services
-        - 72: Accommodation and Food Services
-    """
+    """Get County Business Patterns data showing business establishments and employment by industry."""
     await ensure_services_initialized()
     return await business_service.get_business_patterns(location, year, naics_code)
 
@@ -402,22 +284,7 @@ async def get_industry_breakdown(
     year: int = 2021,
     naics_level: int = 2
 ) -> Dict[str, Any]:
-    """
-    Get business data broken down by industry sector.
-
-    Args:
-        location: Location name
-        year: Data year (2017-2021 available)
-        naics_level: NAICS detail level (2=sector, 3=subsector, 4-6=detailed)
-
-    Returns:
-        Industry breakdown with establishments, employment, and payroll by sector
-
-    NAICS Levels:
-        - 2 digits: Sector (e.g., 62 = Health Care)
-        - 3 digits: Subsector (e.g., 621 = Ambulatory Health Care)
-        - 4+ digits: More detailed industry classifications
-    """
+    """Get business data broken down by industry sector."""
     await ensure_services_initialized()
     return await business_service.get_industry_breakdown(location, year, naics_level)
 
@@ -429,18 +296,7 @@ async def get_top_industries(
     top_n: int = 10,
     sort_by: str = "employment"
 ) -> Dict[str, Any]:
-    """
-    Get top N industries for a location ranked by employment, establishments, or payroll.
-
-    Args:
-        location: Location name (e.g., "Santa Clara County, California")
-        year: Data year (2017-2021 available)
-        top_n: Number of top industries to return (default: 10)
-        sort_by: Ranking metric - "employment", "establishments", or "payroll" (default: "employment")
-
-    Returns:
-        Top industries ranked by the specified metric with full business data
-    """
+    """Get top N industries for a location ranked by employment, establishments, or payroll."""
     await ensure_services_initialized()
     return await business_service.get_top_industries(location, year, top_n, sort_by)
 
@@ -455,54 +311,19 @@ async def search_datagov(
     location: str = None,
     max_results: int = 10
 ) -> Dict[str, Any]:
-    """
-    Search data.gov catalog for datasets on any topic.
-
-    Use this tool when:
-    - User asks "what data is available" or "find datasets about X"
-    - Query is about topics outside core data (demographics, employment, business)
-    - Need to discover unfamiliar data sources (agriculture, contracts, crime, etc.)
-
-    Args:
-        query: Search query (e.g., "agriculture", "federal contracts", "crime statistics")
-        location: Optional location filter (e.g., "Fresno County", "California")
-        max_results: Maximum number of results to return (default: 10, max: 100)
-
-    Returns:
-        Search results including:
-        - total_count: Total number of matching datasets
-        - datasets: List with title, description, organization, resources, URL
-        - summary: Human-readable summary of findings
-        - Each dataset includes info about API availability
-
-    Examples:
-        - "What agricultural datasets exist for Fresno County?"
-        - "Find federal contract data for California"
-        - "Search for crime statistics datasets"
-
-    Agent Routing Logic:
-    - IF query is about demographics/employment/business → use Census/BLS/CBP tools
-    - IF query asks "what data" or mentions unfamiliar topics → use this tool
-    - Can combine both: e.g., get demographics from Census + search contracts on data.gov
-    """
+    """Search data.gov catalog for datasets on any topic."""
     await ensure_services_initialized()
     return await discovery_service.search_datasets(query, location, max_results)
 
 
 @mcp.tool()
 async def get_dataset_details(dataset_id: str) -> Dict[str, Any]:
-    """
-    Get detailed information about a specific data.gov dataset.
-
-    Args:
-        dataset_id: Dataset identifier (name or ID from search results)
-
-    Returns:
-        Detailed dataset metadata including all resources, tags, and full description
-    """
+    """Get detailed information about a specific data.gov dataset."""
     await ensure_services_initialized()
     return await discovery_service.get_dataset_info(dataset_id)
 
 
 if __name__ == "__main__":
+    log_server_startup(logger, "MCP Server", 8000, "Market Analysis with Census, BLS, CBP, and Data.gov APIs")
+    logger.info("🔧 Available tools: demographics, employment, business patterns, data discovery")
     mcp.run(transport="sse")

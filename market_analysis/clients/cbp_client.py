@@ -1,8 +1,3 @@
-"""
-Census County Business Patterns (CBP) API client.
-Provides access to business establishment and employment data by industry.
-"""
-
 import os
 import logging
 from typing import Dict, Any, List, Optional
