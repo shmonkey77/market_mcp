@@ -2,6 +2,15 @@
 
 # Run frontend in one terminal and backend in another!
 
+## VS Code Python Interpreter Setup
+
+If you're having issues with Python commands or imports in VS Code:
+
+1. Open Command Palette: `Cmd+Shift+P` (Mac) or `Ctrl+Shift+P` (Windows/Linux)
+2. Type: `Python: Select Interpreter`
+3. Choose "Enter interpreter path..."
+4. Navigate to your virtual environment's Python executable and enter it there. (run which python or which python3 to get venv path)
+
 ## Backend Setup
 
 1. Extract the zip file and navigate to the folder:
@@ -11,8 +20,13 @@
 
 2. Create and activate virtual environment:
    ```bash
-   python -m venv .venv
+   python -m venv .venv 
+   # OR 
+   uv venv # if python command doesn't work
+   # THEN
    source .venv/bin/activate  # Mac/Linux
+
+
    # OR
    .venv\Scripts\activate     # Windows
    ```
