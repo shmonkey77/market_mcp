@@ -36,7 +36,10 @@ class CensusAPIClient:
     # aexit performs cleanup     
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         """Async context manager exit."""
-        await self.client.aclose()
+        try:
+            await self.client.aclose()
+        except Exception as e:
+            logger.error(f"Error closing HTTP client: {e}")
     
     async def fetch_county_list(self) -> List[List[str]]:
         """
@@ -141,21 +144,25 @@ class CensusAPIClient:
         Returns:
             Combined data dictionary from all chunks
         """
-        # Split variables into smaller chunks
-        chunk_size = self.config.VARIABLE_CHUNK_SIZE
-        variable_chunks = [variables[i:i + chunk_size] for i in range(0, len(variables), chunk_size)]
-        
-        combined_data = {}
-        
-        for chunk in variable_chunks:
-            chunk_data = await self.fetch_acs_data(chunk, geography, dataset)
+        try:
+            # Split variables into smaller chunks
+            chunk_size = self.config.VARIABLE_CHUNK_SIZE
+            variable_chunks = [variables[i:i + chunk_size] for i in range(0, len(variables), chunk_size)]
             
-            # Combine chunk data
-            if chunk_data and len(chunk_data) > 1:
-                headers = chunk_data[0]
-                row = chunk_data[1]
-                for i, header in enumerate(headers):
-                    if i < len(row):
-                        combined_data[header] = row[i]
-        
-        return combined_data
+            combined_data = {}
+            
+            for chunk in variable_chunks:
+                chunk_data = await self.fetch_acs_data(chunk, geography, dataset)
+                
+                # Combine chunk data
+                if chunk_data and len(chunk_data) > 1:
+                    headers = chunk_data[0]
+                    row = chunk_data[1]
+                    for i, header in enumerate(headers):
+                        if i < len(row):
+                            combined_data[header] = row[i]
+            
+            return combined_data
+        except Exception as e:
+            logger.error(f"Error fetching chunked data for {geography} from {dataset} dataset: {e}")
+            raise
