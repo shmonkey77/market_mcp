@@ -135,7 +135,10 @@ class MCPTools:
     
     async def close(self):
         """Close the HTTP client."""
-        await self.client.aclose()
+        try:
+            await self.client.aclose()
+        except Exception as e:
+            logger.error(f"Error closing HTTP client: {e}")
 
 class MockMCPTools(MCPTools):
     """Mock version of MCP tools for testing."""

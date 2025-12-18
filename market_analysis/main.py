@@ -85,9 +85,16 @@ async def get_county_demographics(location: str) -> Dict[str, Any]:
             ...
         }
     """
-    await ensure_services_initialized()
-    profile = await demographic_service.get_county_demographics(location)
-    return profile.to_dict()
+    try:
+        await ensure_services_initialized()
+        profile = await demographic_service.get_county_demographics(location)
+        return profile.to_dict()
+    except ValueError as e:
+        logger.error(f"Invalid location '{location}': {e}")
+        return {"error": str(e), "location": location}
+    except Exception as e:
+        logger.error(f"Error retrieving county demographics for '{location}': {e}")
+        return {"error": f"Failed to retrieve demographics: {str(e)}", "location": location}
 
 @mcp.tool()
 async def get_state_demographics(state: str) -> Dict[str, Any]:
@@ -113,9 +120,16 @@ async def get_state_demographics(state: str) -> Dict[str, Any]:
             ...
         }
     """
-    await ensure_services_initialized()
-    profile = await demographic_service.get_state_demographics(state)
-    return profile.to_dict()
+    try:
+        await ensure_services_initialized()
+        profile = await demographic_service.get_state_demographics(state)
+        return profile.to_dict()
+    except ValueError as e:
+        logger.error(f"Invalid state '{state}': {e}")
+        return {"error": str(e), "state": state}
+    except Exception as e:
+        logger.error(f"Error retrieving state demographics for '{state}': {e}")
+        return {"error": f"Failed to retrieve demographics: {str(e)}", "state": state}
 
 @mcp.tool()
 async def get_national_demographics() -> Dict[str, Any]:
@@ -138,9 +152,13 @@ async def get_national_demographics() -> Dict[str, Any]:
             ...
         }
     """
-    await ensure_services_initialized()
-    profile = await demographic_service.get_national_demographics()
-    return profile.to_dict()
+    try:
+        await ensure_services_initialized()
+        profile = await demographic_service.get_national_demographics()
+        return profile.to_dict()
+    except Exception as e:
+        logger.error(f"Error retrieving national demographics: {e}")
+        return {"error": f"Failed to retrieve national demographics: {str(e)}"}
 
 if __name__ == "__main__":
     mcp.run()
